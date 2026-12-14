@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800"
+     font-family="-apple-system, system-ui, sans-serif" fill="#fff" stroke="#000" stroke-width="1.5">
+  <!-- Canvas Border -->
+  <rect x="0" y="0" width="1280" height="800" />
+
+  <!-- Region 1: Existing LWC Left Sidebar (256px) -->
+  <g transform="translate(0,0)">
+    <rect x="0" y="0" width="256" height="800" />
+    <line x1="0" y1="64" x2="256" y2="64" />
+    <text x="24" y="40" font-size="20" font-weight="600" stroke="none" fill="#000">Laxmi Wood Craft</text>
+    <text x="24" y="104" font-size="12" stroke="none" fill="#666">PRODUCTION / ORDERS / PEOPLE</text>
+    <rect x="16" y="120" width="224" height="32" rx="4" fill="#e6e6e6" stroke="none" />
+    <rect x="16" y="160" width="224" height="32" rx="4" fill="#e6e6e6" stroke="none" />
+    <line x1="16" y1="224" x2="240" y2="224" />
+    <text x="24" y="256" font-size="12" stroke="none" fill="#666">TREASURY</text>
+    <rect x="16" y="272" width="224" height="32" rx="4" />
+    <text x="24" y="293" font-size="14" font-weight="600" stroke="none" fill="#000">Treasury Hub [Badge 2]</text>
+    <text x="24" y="336" font-size="14" stroke="none" fill="#000">Fast Log Entry</text>
+    <text x="24" y="368" font-size="14" stroke="none" fill="#000">Party Khata</text>
+    <text x="24" y="400" font-size="14" stroke="none" fill="#000">PDC &amp; EMI Calendar</text>
+    <text x="24" y="432" font-size="14" stroke="none" fill="#000">Cash Reconcile</text>
+    <text x="24" y="464" font-size="14" stroke="none" fill="#000">Reports &amp; Setup</text>
+    <!-- Annotation 1 -->
+    <rect x="8" y="216" width="240" height="272" fill="none" stroke="#d33" stroke-dasharray="4 4" />
+    <text x="208" y="240" font-size="12" font-weight="600" stroke="none" fill="#d33">[1]</text>
+  </g>
+
+  <!-- Region 2: Topbar (1024x64) -->
+  <g transform="translate(256,0)">
+    <rect x="0" y="0" width="1024" height="64" />
+    <text x="32" y="40" font-size="14" font-weight="600" stroke="none" fill="#000">Treasury Overview</text>
+    <rect x="656" y="12" width="160" height="40" rx="4" fill="#000" />
+    <text x="736" y="37" font-size="14" text-anchor="middle" stroke="none" fill="#fff">+ Fast Log Entry</text>
+    <rect x="832" y="12" width="120" height="40" rx="4" />
+    <text x="892" y="37" font-size="14" text-anchor="middle" stroke="none" fill="#000">Dual Company</text>
+    <rect x="960" y="12" width="40" height="40" rx="4" fill="#e6e6e6" />
+  </g>
+
+  <!-- Region 3: Page Header + Dual-Entity Filter -->
+  <g transform="translate(288,88)">
+    <text x="0" y="28" font-size="28" font-weight="600" stroke="none" fill="#000">Family Treasury &amp; Cash Pulse</text>
+    <text x="0" y="52" font-size="14" stroke="none" fill="#666">Live cash-in-hand, bank balances, and pending approvals across both entities.</text>
+    <!-- Company Switcher Tabs -->
+    <g transform="translate(608,8)">
+      <rect x="0" y="0" width="352" height="40" rx="4" />
+      <rect x="4" y="4" width="112" height="32" rx="4" fill="#000" stroke="none" />
+      <text x="60" y="25" font-size="12" text-anchor="middle" stroke="none" fill="#fff">All Combined</text>
+      <text x="176" y="25" font-size="12" text-anchor="middle" stroke="none" fill="#000">Laxmi Wood Craft</text>
+      <text x="292" y="25" font-size="12" text-anchor="middle" stroke="none" fill="#000">Laxmi Industries</text>
+    </g>
+  </g>
+
+  <!-- Region 4: Consolidated Pulse Strip (Today In / Today Out / Total Cash / Total Bank) -->
+  <g transform="translate(288,160)">
+    <rect x="0" y="0" width="960" height="104" rx="8" />
+    <line x1="240" y1="0" x2="240" y2="104" />
+    <line x1="480" y1="0" x2="480" y2="104" />
+    <line x1="720" y1="0" x2="720" y2="104" />
+
+    <text x="24" y="32" font-size="12" stroke="none" fill="#666">Total Liquid Cash (Tijori + Wallets)</text>
+    <text x="24" y="68" font-size="28" font-weight="600" stroke="none" fill="#000">Rs 1,92,000</text>
+    <text x="24" y="88" font-size="12" stroke="none" fill="#666">Physical cash across 6 holders</text>
+
+    <text x="264" y="32" font-size="12" stroke="none" fill="#666">Company Current Banks</text>
+    <text x="264" y="68" font-size="28" font-weight="600" stroke="none" fill="#000">Rs 6,25,000</text>
+    <text x="264" y="88" font-size="12" stroke="none" fill="#666">LI + LWC cleared bank position</text>
+
+    <text x="504" y="32" font-size="12" stroke="none" fill="#666">Today In / Today Out</text>
+    <text x="504" y="68" font-size="20" font-weight="600" stroke="none" fill="#000">+1,25,000 / -48,000</text>
+    <text x="504" y="88" font-size="12" stroke="none" fill="#666">Monetary inflows vs outflows</text>
+
+    <text x="744" y="32" font-size="12" stroke="none" fill="#666">Urgent Alerts (7-Day PDC)</text>
+    <text x="744" y="68" font-size="20" font-weight="600" stroke="none" fill="#000">1 Shortfall Warning</text>
+    <text x="744" y="88" font-size="12" stroke="none" fill="#666">Rs 40,000 needed by Fri</text>
+
+    <rect x="-4" y="-4" width="968" height="112" rx="8" fill="none" stroke="#d33" stroke-dasharray="4 4" />
+    <text x="940" y="16" font-size="12" font-weight="600" stroke="none" fill="#d33">[2]</text>
+  </g>
+
+  <!-- Region 5: Internal Wallet Matrix (Left 560px) -->
+  <g transform="translate(288,288)">
+    <rect x="0" y="0" width="552" height="472" rx="8" />
+    <text x="24" y="36" font-size="20" font-weight="600" stroke="none" fill="#000">Wallets, Tijori &amp; Bank Balances</text>
+    <text x="416" y="36" font-size="12" stroke="none" fill="#666">Cash | Personal Bank | Net</text>
+    <line x1="0" y1="56" x2="552" y2="56" />
+
+    <!-- Wallet Rows -->
+    <g transform="translate(24,72)">
+      <rect x="0" y="0" width="504" height="56" rx="4" />
+      <text x="16" y="24" font-size="14" font-weight="600" stroke="none" fill="#000">Office Safe (Tijori)</text>
+      <text x="16" y="42" font-size="12" stroke="none" fill="#666">Physical cash box</text>
+      <text x="488" y="34" font-size="14" font-weight="600" text-anchor="end" stroke="none" fill="#000">Rs 85,000</text>
+    </g>
+    <g transform="translate(24,136)">
+      <rect x="0" y="0" width="504" height="56" rx="4" />
+      <text x="16" y="24" font-size="14" font-weight="600" stroke="none" fill="#000">Bhagwan Das Wallet</text>
+      <text x="16" y="42" font-size="12" stroke="none" fill="#666">Cash: 55,000 | Personal Bank: 1,40,000</text>
+      <text x="488" y="34" font-size="14" font-weight="600" text-anchor="end" stroke="none" fill="#000">Rs 1,95,000</text>
+    </g>
+    <g transform="translate(24,200)">
+      <rect x="0" y="0" width="504" height="56" rx="4" />
+      <text x="16" y="24" font-size="14" font-weight="600" stroke="none" fill="#000">Kapil Wallet (Reimbursement Owed)</text>
+      <text x="16" y="42" font-size="12" stroke="none" fill="#666">Cash: 0 | Personal Bank: -12,000</text>
+      <text x="488" y="34" font-size="14" font-weight="600" text-anchor="end" stroke="none" fill="#000">-Rs 12,000</text>
+    </g>
+    <g transform="translate(24,264)">
+      <rect x="0" y="0" width="504" height="56" rx="4" fill="#e6e6e6" />
+      <text x="16" y="34" font-size="14" stroke="none" fill="#666">Leeladhar / Rahul / Dhawal / LI &amp; LWC Current A/C rows...</text>
+    </g>
+    <g transform="translate(24,336)">
+      <rect x="0" y="0" width="240" height="40" rx="4" />
+      <text x="120" y="25" font-size="14" text-anchor="middle" stroke="none" fill="#000">Wallet Transfer</text>
+      <rect x="264" y="0" width="240" height="40" rx="4" />
+      <text x="384" y="25" font-size="14" text-anchor="middle" stroke="none" fill="#000">Reconcile Cash</text>
+    </g>
+    <rect x="-4" y="-4" width="560" height="480" rx="8" fill="none" stroke="#d33" stroke-dasharray="4 4" />
+    <text x="528" y="16" font-size="12" font-weight="600" stroke="none" fill="#d33">[3]</text>
+  </g>
+
+  <!-- Region 6: Boss Approval Queue (Right 384px, Admin-Only Actions) -->
+  <g transform="translate(864,288)">
+    <rect x="0" y="0" width="384" height="472" rx="8" />
+    <text x="24" y="36" font-size="20" font-weight="600" stroke="none" fill="#000">Approvals Over Rs 500</text>
+    <text x="24" y="54" font-size="12" stroke="none" fill="#666">Admin (Boss) 1-tap approve or move to Personal Draw</text>
+    <line x1="0" y1="72" x2="384" y2="72" />
+
+    <!-- Approval Card 1 -->
+    <g transform="translate(24,88)">
+      <rect x="0" y="0" width="336" height="160" rx="8" />
+      <text x="16" y="28" font-size="14" font-weight="600" stroke="none" fill="#000">Sharma Wood Supplier - Rs 15,000</text>
+      <text x="16" y="48" font-size="12" stroke="none" fill="#666">By Kapil · Cash · Laxmi Industries</text>
+      <text x="16" y="72" font-size="12" stroke="none" fill="#000">Teak wood lot + freight receipt attached</text>
+      <rect x="16" y="96" width="144" height="44" rx="4" fill="#000" />
+      <text x="88" y="123" font-size="14" text-anchor="middle" stroke="none" fill="#fff">Approve</text>
+      <rect x="176" y="96" width="144" height="44" rx="4" />
+      <text x="248" y="123" font-size="14" text-anchor="middle" stroke="none" fill="#000">Reject -&gt; Draw</text>
+    </g>
+
+    <!-- Approval Card 2 -->
+    <g transform="translate(24,264)">
+      <rect x="0" y="0" width="336" height="160" rx="8" fill="#e6e6e6" />
+      <text x="16" y="32" font-size="14" font-weight="600" stroke="none" fill="#000">Kasar Discount - Rs 4,000</text>
+      <text x="16" y="56" font-size="12" stroke="none" fill="#666">By Rahul · Waiting admin confirmation</text>
+    </g>
+    <rect x="-4" y="-4" width="392" height="480" rx="8" fill="none" stroke="#d33" stroke-dasharray="4 4" />
+    <text x="360" y="16" font-size="12" font-weight="600" stroke="none" fill="#d33">[4]</text>
+  </g>
+</svg>

@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800"
+     font-family="-apple-system, system-ui, sans-serif" fill="#fff" stroke="#000" stroke-width="1.5">
+  <rect x="0" y="0" width="1280" height="800" />
+
+  <!-- Sidebar stub -->
+  <rect x="0" y="0" width="256" height="800" />
+  <line x1="0" y1="64" x2="256" y2="64" />
+  <text x="24" y="40" font-size="20" font-weight="600" stroke="none" fill="#000">Laxmi Wood Craft</text>
+  <text x="24" y="296" font-size="14" font-weight="600" stroke="none" fill="#000">&gt; PDC Calendar &amp; Reconcile</text>
+
+  <!-- Topbar -->
+  <rect x="256" y="0" width="1024" height="64" />
+  <text x="288" y="40" font-size="14" font-weight="600" stroke="none" fill="#000">PDC Cheque Forecast &amp; Reconciliation</text>
+
+  <!-- Left Column: PDC & Monthly EMI Shortfall Timeline (520px) -->
+  <g transform="translate(288,88)">
+    <rect x="0" y="0" width="520" height="680" rx="8" />
+    <text x="24" y="36" font-size="20" font-weight="600" stroke="none" fill="#000">PDC &amp; EMI Cash Timeline</text>
+    <text x="24" y="56" font-size="12" stroke="none" fill="#666">Current Bank Balance minus upcoming outgoing cheques/EMIs</text>
+
+    <!-- Bank Account Filter -->
+    <g transform="translate(24,72)">
+      <rect x="0" y="0" width="472" height="48" rx="4" />
+      <rect x="4" y="4" width="232" height="40" rx="4" fill="#000" stroke="none" />
+      <text x="120" y="29" font-size="12" text-anchor="middle" stroke="none" fill="#fff">Laxmi Ind. A/C (Rs 3,45,000)</text>
+      <text x="352" y="29" font-size="12" text-anchor="middle" stroke="none" fill="#000">LWC A/C (Rs 2,80,000)</text>
+    </g>
+
+    <!-- Timeline Rows -->
+    <g transform="translate(24,136)">
+      <rect x="0" y="0" width="472" height="96" rx="4" />
+      <text x="16" y="28" font-size="14" font-weight="600" stroke="none" fill="#000">19 Oct - Outgoing Cheque #004521 (-Rs 1,50,000)</text>
+      <text x="16" y="48" font-size="12" stroke="none" fill="#666">Sharma Wood Supplier · Projected After: +Rs 1,95,000</text>
+      <rect x="16" y="56" width="88" height="32" rx="4" fill="#000" />
+      <text x="60" y="76" font-size="12" text-anchor="middle" stroke="none" fill="#fff">Cleared</text>
+      <rect x="112" y="56" width="88" height="32" rx="4" />
+      <text x="156" y="76" font-size="12" text-anchor="middle" stroke="none" fill="#000">Extend</text>
+      <rect x="208" y="56" width="88" height="32" rx="4" />
+      <text x="252" y="76" font-size="12" text-anchor="middle" stroke="none" fill="#000">Bounced</text>
+
+      <rect x="0" y="112" width="472" height="80" rx="4" />
+      <text x="16" y="140" font-size="14" font-weight="600" stroke="none" fill="#000">20 Oct - Machinery EMI (-Rs 35,000)</text>
+      <text x="16" y="160" font-size="12" stroke="none" fill="#666">Projected After: +Rs 1,60,000 · [Post EMI Once]</text>
+
+      <rect x="0" y="208" width="472" height="88" rx="4" />
+      <text x="16" y="236" font-size="14" font-weight="600" stroke="none" fill="#000">21 Oct - Cheque #004522 (-Rs 2,00,000) [SHORTFALL]</text>
+      <text x="16" y="256" font-size="12" stroke="none" fill="#000">Projected After: -Rs 40,000 deficit! Deposit required.</text>
+
+      <rect x="0" y="312" width="472" height="200" rx="4" fill="#e6e6e6" />
+      <text x="16" y="344" font-size="14" stroke="none" fill="#666">Expected Incoming PDC Cheques section + Add PDC modal</text>
+    </g>
+    <rect x="-4" y="-4" width="528" height="688" rx="8" fill="none" stroke="#d33" stroke-dasharray="4 4" />
+    <text x="496" y="16" font-size="12" font-weight="600" stroke="none" fill="#d33">[1]</text>
+  </g>
+
+  <!-- Right Column: Physical Cash & Bank Sync Reconcile (416px) -->
+  <g transform="translate(832,88)">
+    <rect x="0" y="0" width="416" height="680" rx="8" />
+    <text x="24" y="36" font-size="20" font-weight="600" stroke="none" fill="#000">Cash &amp; Bank Reconcile</text>
+    <text x="24" y="56" font-size="12" stroke="none" fill="#666">Count physical notes or verify personal/company bank balance</text>
+
+    <!-- Target Wallet Dropdown -->
+    <g transform="translate(24,72)">
+      <rect x="0" y="0" width="368" height="40" rx="4" />
+      <text x="12" y="25" font-size="14" stroke="none" fill="#000">Target: Office Safe (Tijori) - Cash</text>
+    </g>
+
+    <!-- Expected vs Counted Variance Box -->
+    <g transform="translate(24,128)">
+      <rect x="0" y="0" width="368" height="96" rx="4" fill="#e6e6e6" />
+      <text x="16" y="28" font-size="12" stroke="none" fill="#666">SYSTEM EXPECTED: Rs 85,000</text>
+      <text x="16" y="56" font-size="20" font-weight="600" stroke="none" fill="#000">COUNTED: Rs 83,200 (-1,800)</text>
+      <text x="16" y="80" font-size="12" stroke="none" fill="#000">Variance &gt; 500 unlogged expense triggers Boss review</text>
+    </g>
+
+    <!-- Denomination Calculator -->
+    <g transform="translate(24,240)">
+      <text x="0" y="16" font-size="12" stroke="none" fill="#666">DENOMINATION COUNTER (AUTO-SUM)</text>
+      <rect x="0" y="24" width="176" height="40" rx="4" />
+      <text x="12" y="49" font-size="14" stroke="none" fill="#000">Rs 500 x [ 120 ]</text>
+      <rect x="192" y="24" width="176" height="40" rx="4" />
+      <text x="204" y="49" font-size="14" stroke="none" fill="#000">Rs 200 x [ 100 ]</text>
+      <rect x="0" y="72" width="176" height="40" rx="4" />
+      <text x="12" y="97" font-size="14" stroke="none" fill="#000">Rs 100 x [ 32 ]</text>
+      <rect x="192" y="72" width="176" height="40" rx="4" />
+      <text x="204" y="97" font-size="14" stroke="none" fill="#000">Loose Rs [ 0 ]</text>
+    </g>
+
+    <!-- Shortage Handling -->
+    <g transform="translate(24,376)">
+      <text x="0" y="16" font-size="12" stroke="none" fill="#666">IF SHORTAGE, BOOK VARIANCE AS:</text>
+      <rect x="0" y="24" width="368" height="40" rx="4" />
+      <text x="12" y="49" font-size="14" stroke="none" fill="#000">(*) Forgot Expense  ( ) Personal Draw</text>
+      <rect x="0" y="72" width="368" height="40" rx="4" />
+      <text x="12" y="97" font-size="14" stroke="none" fill="#666">Notes: Tea / hardware petty cash</text>
+
+      <rect x="0" y="136" width="368" height="48" rx="4" fill="#000" />
+      <text x="184" y="165" font-size="14" font-weight="600" text-anchor="middle" stroke="none" fill="#fff">Save Reconciliation &amp; Adjust Ledger</text>
+    </g>
+    <rect x="-4" y="-4" width="424" height="688" rx="8" fill="none" stroke="#d33" stroke-dasharray="4 4" />
+    <text x="392" y="16" font-size="12" font-weight="600" stroke="none" fill="#d33">[2]</text>
+  </g>
+</svg>

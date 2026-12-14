@@ -18,6 +18,8 @@ import {
   UserPlus,
   ChevronDown,
   X,
+  Calendar,
+  Layers,
 } from "lucide-react";
 import { DeliveryLoadStrip } from "@/components/orders/DeliveryLoadStrip";
 
@@ -31,12 +33,9 @@ type OrderPayload = {
 
 type FormToast = { type: "success" | "error"; message: string } | null;
 
-/* -----------------------------------------------------------
-   Creatable Customer Select
------------------------------------------------------------ */
 interface CreatableCustomerSelectProps {
   customers: Customer[];
-  value: string; // customer id or ""
+  value: string;
   onChange: (customerId: string) => void;
   onCreateRequest: (name: string) => void;
   disabled?: boolean;
@@ -56,7 +55,6 @@ function CreatableCustomerSelect({
 
   const selected = customers.find((c) => c.id === value) ?? null;
 
-  // Derived filtered list
   const filtered = query.trim()
     ? customers.filter(
         (c) =>
@@ -69,7 +67,6 @@ function CreatableCustomerSelect({
     query.trim().length > 0 &&
     !customers.some((c) => c.name.toLowerCase() === query.toLowerCase().trim());
 
-  // Close dropdown on outside click
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -106,41 +103,42 @@ function CreatableCustomerSelect({
 
   return (
     <div ref={containerRef} className="relative">
-      {/* Trigger / Input area */}
       {selected && !open ? (
-        // Shows the selected customer as a pill; clicking opens the dropdown
         <div
-          className="flex items-center justify-between h-10 rounded-md border border-input bg-surface px-3 py-2 text-sm text-text-primary cursor-pointer hover:bg-surface-raised transition-colors"
+          className="flex items-center justify-between h-11 sm:h-10 rounded-xl border border-border bg-surface-raised/80 px-3.5 py-2 text-sm text-text-primary cursor-pointer hover:bg-surface transition-colors"
           onClick={() => {
             setOpen(true);
             setTimeout(() => inputRef.current?.focus(), 50);
           }}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-6 h-6 rounded-full bg-primary-soft text-primary font-bold text-xs flex items-center justify-center shrink-0">
-              {selected.name.charAt(0).toUpperCase()}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-6 h-6 rounded-lg bg-primary-soft text-primary font-mono font-bold text-xs flex items-center justify-center shrink-0">
+              {selected.name[0]?.toUpperCase()}
             </div>
             <span className="font-medium truncate">{selected.name}</span>
-            <span className="text-text-muted font-mono text-xs shrink-0">
+            <span className="text-text-muted font-mono text-xs hidden sm:inline">
               {selected.phone}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleClear();
-            }}
-            className="p-1 rounded hover:bg-surface-raised text-text-muted hover:text-text-primary transition-colors"
-            aria-label="Clear selection"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleClear();
+              }}
+              className="p-1 rounded-lg hover:bg-border/50 text-text-muted hover:text-text-primary transition-colors"
+              aria-label="Clear customer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+            <ChevronDown className="w-4 h-4 text-text-muted" />
+          </div>
         </div>
       ) : (
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
-          <input
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
+          <Input
             ref={inputRef}
             type="text"
             value={query}
@@ -149,84 +147,52 @@ function CreatableCustomerSelect({
               setOpen(true);
             }}
             onFocus={handleInputFocus}
-            placeholder="Search or type a new customer name…"
+            placeholder="Search customer by name or phone..."
             disabled={disabled}
-            className="w-full h-10 rounded-md border border-input bg-surface pl-9 pr-9 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-60 transition-colors"
-            autoComplete="off"
+            className="pl-10 pr-8"
           />
           <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
         </div>
       )}
 
-      {/* Dropdown */}
       {open && (
-        <div className="absolute z-50 top-[calc(100%+4px)] left-0 right-0 bg-surface border border-border rounded-lg shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150">
-          {/* Search field inside dropdown (if selected was previously showing) */}
-          {selected && (
-            <div className="p-2 border-b border-border">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search customers…"
-                  autoFocus
-                  className="w-full h-9 rounded-md border border-input bg-surface-raised pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-ring transition-colors"
-                  autoComplete="off"
-                />
-              </div>
-            </div>
-          )}
-
-          <ul className="max-h-56 overflow-y-auto divide-y divide-border/50 py-1">
-            {/* Create option — always on top if search text doesn't exactly match */}
+        <div className="absolute z-50 mt-1.5 w-full rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150">
+          <ul className="max-h-56 overflow-y-auto divide-y divide-border/50">
             {showCreateOption && (
               <li>
                 <button
                   type="button"
                   onClick={handleCreateClick}
-                  className="w-full flex items-center gap-3 px-4 py-3 text-sm hover:bg-primary/5 transition-colors text-left group"
+                  className="w-full flex items-center gap-2.5 px-4 py-3 text-sm font-semibold text-primary hover:bg-primary-soft/60 transition-colors text-left"
                 >
-                  <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                    <UserPlus className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <span className="text-text-muted">+ Create</span>{" "}
-                    <span className="font-semibold text-text-primary">
-                      &ldquo;{query.trim()}&rdquo;
-                    </span>
-                    <span className="text-text-muted"> as new customer</span>
-                  </div>
+                  <UserPlus className="w-4 h-4 shrink-0" />
+                  <span>
+                    Create <span className="underline">&ldquo;{query.trim()}&rdquo;</span> as new customer
+                  </span>
                 </button>
               </li>
             )}
 
-            {/* Filtered customer list */}
             {filtered.map((c) => (
               <li key={c.id}>
                 <button
                   type="button"
                   onClick={() => handleSelect(c)}
-                  className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm transition-colors text-left ${
-                    c.id === value
-                      ? "bg-primary/8 text-primary"
-                      : "hover:bg-surface-raised text-text-primary"
+                  className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-surface-raised transition-colors text-left ${
+                    c.id === value ? "bg-primary-soft/40 font-semibold" : ""
                   }`}
                 >
-                  <div className="w-7 h-7 rounded-full bg-primary-soft text-primary font-bold text-xs flex items-center justify-center shrink-0">
-                    {c.name.charAt(0).toUpperCase()}
+                  <div className="w-7 h-7 rounded-lg bg-primary-soft text-primary font-mono font-bold text-xs flex items-center justify-center shrink-0">
+                    {c.name[0]?.toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <p className="font-medium truncate">{c.name}</p>
+                    <p className="font-medium truncate text-text-primary">{c.name}</p>
                     <p className="text-text-muted font-mono text-xs">{c.phone}</p>
                   </div>
                 </button>
               </li>
             ))}
 
-            {/* Empty state */}
             {filtered.length === 0 && !showCreateOption && (
               <li className="px-4 py-6 text-center text-sm text-text-muted">
                 No customers found. Type a name to create one.
@@ -239,16 +205,11 @@ function CreatableCustomerSelect({
   );
 }
 
-/* -----------------------------------------------------------
-   New Order Page
------------------------------------------------------------ */
 export default function NewOrderPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: customers = [], isLoading: customersLoading } = useCustomers();
   const [toast, setToast] = useState<FormToast>(null);
-
-  // Creatable Modal state
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [prefillName, setPrefillName] = useState("");
 
@@ -275,7 +236,10 @@ export default function NewOrderPage() {
     },
     onSuccess: (data: { id: string }) => {
       queryClient.invalidateQueries({ queryKey: ["orders"] });
-      setToast({ type: "success", message: "Order created successfully! Taking you to add items…" });
+      setToast({
+        type: "success",
+        message: "Order saved. Redirecting so you can add individual items...",
+      });
       setTimeout(() => {
         if (data?.id) {
           router.push(`/dashboard/orders/${data.id}?add_item=true`);
@@ -315,44 +279,44 @@ export default function NewOrderPage() {
       setForm((prev) => ({ ...prev, [key]: e.target.value }));
     };
 
-  /** Called when user clicks "+ Create '...' as new customer" */
   function handleCreateRequest(name: string) {
     setPrefillName(name);
     setCustomerModalOpen(true);
   }
 
-  /** Called by the modal after a customer is created — auto-select them */
   function handleCustomerCreated(customer: Customer) {
     setForm((prev) => ({ ...prev, customer_id: customer.id }));
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-6xl mx-auto pb-16">
       {/* Header */}
       <div className="flex items-center gap-4">
         <Button
           variant="secondary"
-          size="sm"
+          size="icon"
           onClick={() => router.back()}
-          className="shrink-0 h-9 w-9 p-0 flex items-center justify-center rounded-full"
+          aria-label="Go back"
+          className="rounded-xl"
         >
           <ArrowLeft className="w-4 h-4" />
         </Button>
-        <div>
-          <h1 className="text-2xl font-display font-bold text-text-primary">Create New Order</h1>
-          <p className="text-sm text-text-secondary mt-0.5">
-            Order number will be generated automatically.
+        <div className="space-y-1">
+          <h1 className="text-[length:var(--text-hero)] font-display font-bold text-text-primary leading-tight">
+            Create New Order
+          </h1>
+          <p className="text-sm text-text-secondary">
+            Job number is generated automatically. Check dispatch load on the right before locking your delivery date.
           </p>
         </div>
       </div>
 
-      {/* Toast */}
       {toast && (
         <div
-          className={`flex items-center gap-3 p-4 rounded-lg border text-sm font-medium ${
+          className={`flex items-center gap-3 p-4 rounded-xl border text-sm font-medium ${
             toast.type === "success"
-              ? "bg-success/10 border-success/30 text-success"
-              : "bg-danger-soft border-danger/20 text-danger"
+              ? "bg-success-soft border-success/30 text-success"
+              : "bg-danger-soft border-danger/25 text-danger"
           }`}
         >
           {toast.type === "success" ? (
@@ -364,130 +328,158 @@ export default function NewOrderPage() {
         </div>
       )}
 
-      <Card className="shadow-sm border border-border bg-surface">
-        <CardHeader className="border-b border-border pb-4">
-          <CardTitle className="text-lg font-display">Order Details</CardTitle>
-        </CardHeader>
-        <CardContent className="pt-6">
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Customer — Creatable Select */}
-            <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-text-secondary">
-                Customer <span className="text-danger">*</span>
-              </label>
-              {customersLoading ? (
-                <div className="h-10 bg-border/40 rounded-md animate-pulse" />
-              ) : (
-                <CreatableCustomerSelect
-                  customers={customers}
-                  value={form.customer_id || ""}
-                  onChange={(id) => setForm((prev) => ({ ...prev, customer_id: id }))}
-                  onCreateRequest={handleCreateRequest}
-                  disabled={createOrder.isPending}
-                />
-              )}
-              <p className="text-xs text-text-muted">
-                Type a name to search. If the customer doesn&apos;t exist, you&apos;ll see an option to create them instantly.
-              </p>
-            </div>
+      {/* 2-Column Bento Order Studio */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left 7 Cols: Order Specs Form */}
+        <Card className="lg:col-span-7">
+          <CardHeader className="border-b border-border/80 pb-4">
+            <CardTitle className="text-lg font-display">Order Specifications</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="space-y-1.5">
+                <label className="text-xs font-mono uppercase tracking-wider font-semibold text-text-secondary">
+                  Customer <span className="text-danger">*</span>
+                </label>
+                {customersLoading ? (
+                  <div className="h-11 bg-border/40 rounded-xl animate-pulse" />
+                ) : (
+                  <CreatableCustomerSelect
+                    customers={customers}
+                    value={form.customer_id || ""}
+                    onChange={(id) => setForm((prev) => ({ ...prev, customer_id: id }))}
+                    onCreateRequest={handleCreateRequest}
+                    disabled={createOrder.isPending}
+                  />
+                )}
+                <p className="text-xs text-text-muted">
+                  Search by name or phone, or type a new name to add them immediately.
+                </p>
+              </div>
 
-            <p className="text-sm text-text-secondary bg-primary-soft/30 p-4 rounded-lg border border-primary/10">
-              💡 You&apos;ll add individual items (Sofa, Table, etc.) with their own production tracks after creating this order.
-            </p>
-
-            {/* Delivery Date */}
-            <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-text-secondary">Delivery Date</label>
-              <Input
-                type="date"
-                value={form.delivery_date}
-                onChange={update("delivery_date")}
-                className="w-full"
-              />
-              {form.delivery_date && (
-                <div className="mt-3">
-                  <DeliveryLoadStrip highlightWeek={form.delivery_date} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase tracking-wider font-semibold text-text-secondary">
+                    Delivery Date
+                  </label>
+                  <Input
+                    type="date"
+                    value={form.delivery_date}
+                    onChange={update("delivery_date")}
+                    className="w-full font-mono"
+                  />
                 </div>
-              )}
-            </div>
 
-            {/* Description */}
-            <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-text-secondary">Description</label>
-              <textarea
-                value={form.description}
-                onChange={update("description")}
-                placeholder="e.g. 6-seater dining table, dark walnut finish…"
-                className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring min-h-[90px] resize-none"
-              />
-            </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono uppercase tracking-wider font-semibold text-text-secondary">
+                    Quoted Amount (₹)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted text-sm font-mono font-semibold">
+                      ₹
+                    </span>
+                    <Input
+                      type="number"
+                      value={form.quoted_amount ?? ""}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          quoted_amount: e.target.value ? Number(e.target.value) : undefined,
+                        }))
+                      }
+                      placeholder="0.00"
+                      className="pl-8 font-mono"
+                      min="0"
+                      step="0.01"
+                    />
+                  </div>
+                </div>
+              </div>
 
-            {/* Materials Checklist */}
-            <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-text-secondary">Materials Checklist</label>
-              <textarea
-                value={form.materials_checklist}
-                onChange={update("materials_checklist")}
-                placeholder="List materials needed, one per line…"
-                className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring min-h-[80px] resize-none font-mono text-xs"
-              />
-            </div>
-
-            {/* Quoted Amount */}
-            <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-text-secondary">Quoted Amount (₹)</label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted text-sm font-medium">
-                  ₹
-                </span>
-                <Input
-                  type="number"
-                  value={form.quoted_amount ?? ""}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      quoted_amount: e.target.value ? Number(e.target.value) : undefined,
-                    }))
-                  }
-                  placeholder="0.00"
-                  className="pl-7 font-mono"
-                  min="0"
-                  step="0.01"
+              <div className="space-y-1.5">
+                <label className="text-xs font-mono uppercase tracking-wider font-semibold text-text-secondary">
+                  Project Summary
+                </label>
+                <textarea
+                  value={form.description}
+                  onChange={update("description")}
+                  placeholder="e.g. 6-seater teak dining table, natural matte finish..."
+                  className="flex w-full rounded-xl border border-border bg-surface-raised/70 px-3.5 py-2.5 text-base sm:text-sm font-body text-text-primary placeholder:text-text-muted focus:outline-none focus:bg-surface focus:border-border-focus focus:ring-2 focus:ring-primary/20 min-h-[90px] resize-none transition-all"
                 />
               </div>
-            </div>
 
-            {/* Submit */}
-            <div className="flex items-center gap-3 pt-4 border-t border-border">
-              <Button
-                type="submit"
-                variant="default"
-                className="flex-1 sm:flex-none sm:min-w-[160px]"
-                disabled={createOrder.isPending}
-              >
-                {createOrder.isPending ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Creating…
-                  </>
-                ) : (
-                  "Create Order"
-                )}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => router.back()}
-                disabled={createOrder.isPending}
-              >
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+              <div className="space-y-1.5">
+                <label className="text-xs font-mono uppercase tracking-wider font-semibold text-text-secondary">
+                  Hardware & Materials Checklist
+                </label>
+                <textarea
+                  value={form.materials_checklist}
+                  onChange={update("materials_checklist")}
+                  placeholder="List fittings, hinges, or laminates, one per line..."
+                  className="flex w-full rounded-xl border border-border bg-surface-raised/70 px-3.5 py-2.5 text-sm font-mono text-text-primary placeholder:text-text-muted focus:outline-none focus:bg-surface focus:border-border-focus focus:ring-2 focus:ring-primary/20 min-h-[85px] resize-none transition-all"
+                />
+              </div>
 
-      {/* Customer Creation Modal — opened from Creatable Select */}
+              <div className="flex items-center gap-3 pt-4 border-t border-border/80">
+                <Button
+                  type="submit"
+                  variant="default"
+                  className="flex-1 sm:flex-none sm:min-w-[170px]"
+                  disabled={createOrder.isPending}
+                >
+                  {createOrder.isPending ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Create Order"
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => router.back()}
+                  disabled={createOrder.isPending}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Right 5 Cols: Dispatch Capacity Advisor + Workflow Guide */}
+        <div className="lg:col-span-5 space-y-6">
+          <Card>
+            <CardHeader className="border-b border-border/80 pb-4">
+              <CardTitle className="text-base font-display flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-primary" />
+                <span>8-Week Dispatch Capacity</span>
+              </CardTitle>
+              <p className="text-xs text-text-muted">
+                Check existing delivery load before you lock in a promised date.
+              </p>
+            </CardHeader>
+            <CardContent className="pt-5">
+              <DeliveryLoadStrip highlightWeek={form.delivery_date || undefined} />
+            </CardContent>
+          </Card>
+
+          <Card className="border-l-[3px] border-l-primary">
+            <CardContent className="p-5 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-medium text-primary">
+                <Layers className="w-3.5 h-3.5" />
+                <span>Next step after saving</span>
+              </div>
+              <p className="text-sm text-text-secondary leading-relaxed">
+                Once saved, you&apos;ll add individual furniture items (Sofa, Dining Table, Wardrobe) with their own Track A or Track B workflows and printable QR job cards.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
       <CustomerFormModal
         open={customerModalOpen}
         onOpenChange={setCustomerModalOpen}

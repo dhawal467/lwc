@@ -1,37 +1,40 @@
 import { STAGE_COLORS, STAGE_LABELS, STATUS_CONFIG } from "@/lib/design-constants";
 
-// ─── StatusBadge ────────────────────────────────────────────────
 type StatusBadgeProps = {
   status: string;
 };
 
-const STATUS_STYLE: Record<string, { bg: string; text: string; border: string }> = {
-  draft:            { bg: "bg-surface-raised",       text: "text-text-muted",     border: "border-border" },
-  confirmed:        { bg: "bg-info-soft",            text: "text-info",           border: "border-info/30" },
-  in_production:    { bg: "bg-warning-soft",         text: "text-warning",        border: "border-warning/30" },
-  on_hold:          { bg: "bg-warning-soft",         text: "text-warning",        border: "border-warning/40" },
-  qc_passed:        { bg: "bg-success-soft",         text: "text-success",        border: "border-success/30" },
-  completed:        { bg: "bg-success-soft",         text: "text-success",        border: "border-success/40" },
-  cancelled:        { bg: "bg-danger-soft",          text: "text-danger",         border: "border-danger/30" },
-  dispatched:       { bg: "bg-success-soft",         text: "text-success",        border: "border-success/30" },
-  partial_dispatch: { bg: "bg-warning-soft",         text: "text-warning",        border: "border-warning/30" },
+const STATUS_STYLE: Record<string, { bg: string; text: string; border: string; dot: string }> = {
+  draft:            { bg: "bg-surface-raised", text: "text-text-muted",  border: "border-border",        dot: "bg-text-muted" },
+  confirmed:        { bg: "bg-info-soft",      text: "text-info",        border: "border-info/25",       dot: "bg-info" },
+  in_production:    { bg: "bg-warning-soft",   text: "text-warning",     border: "border-warning/30",    dot: "bg-warning animate-pulse" },
+  on_hold:          { bg: "bg-warning-soft",   text: "text-warning",     border: "border-warning/35",    dot: "bg-warning" },
+  qc_passed:        { bg: "bg-success-soft",   text: "text-success",     border: "border-success/25",    dot: "bg-success" },
+  completed:        { bg: "bg-success-soft",   text: "text-success",     border: "border-success/35",    dot: "bg-success" },
+  cancelled:        { bg: "bg-danger-soft",    text: "text-danger",      border: "border-danger/25",     dot: "bg-danger" },
+  dispatched:       { bg: "bg-success-soft",   text: "text-success",     border: "border-success/25",    dot: "bg-success" },
+  partial_dispatch: { bg: "bg-warning-soft",   text: "text-warning",     border: "border-warning/25",    dot: "bg-warning" },
 };
 
 export function StatusBadge({ status }: StatusBadgeProps) {
-  const config = STATUS_CONFIG[status] ?? { icon: "○", label: status };
-  const style = STATUS_STYLE[status] ?? { bg: "bg-surface-raised", text: "text-text-muted", border: "border-border" };
+  const config = STATUS_CONFIG[status] ?? { label: status };
+  const style = STATUS_STYLE[status] ?? {
+    bg: "bg-surface-raised",
+    text: "text-text-muted",
+    border: "border-border",
+    dot: "bg-text-muted",
+  };
 
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${style.bg} ${style.text} ${style.border}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-[11px] font-mono font-semibold uppercase tracking-wider border whitespace-nowrap ${style.bg} ${style.text} ${style.border}`}
     >
-      <span className="text-[10px]" aria-hidden="true">{config.icon}</span>
-      {config.label}
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`} aria-hidden="true" />
+      <span>{config.label}</span>
     </span>
   );
 }
 
-// ─── StageBadge ─────────────────────────────────────────────────
 type StageBadgeProps = {
   stageKey: string;
 };
@@ -42,7 +45,7 @@ export function StageBadge({ stageKey }: StageBadgeProps) {
 
   if (!colors) {
     return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-border/40 text-text-muted border border-border/60">
+      <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-mono font-medium bg-surface-raised text-text-muted border border-border whitespace-nowrap">
         {label}
       </span>
     );
@@ -50,14 +53,19 @@ export function StageBadge({ stageKey }: StageBadgeProps) {
 
   return (
     <span
-      className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border"
+      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-[11px] font-mono font-semibold uppercase tracking-wider border whitespace-nowrap"
       style={{
-        backgroundColor: colors.light + "25",
+        backgroundColor: colors.light + "1F",
         color: colors.light,
-        borderColor: colors.light + "50",
+        borderColor: colors.light + "45",
       }}
     >
-      {label}
+      <span
+        className="w-1.5 h-1.5 rounded-full shrink-0"
+        style={{ backgroundColor: colors.light }}
+        aria-hidden="true"
+      />
+      <span>{label}</span>
     </span>
   );
 }

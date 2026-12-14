@@ -9,11 +9,11 @@ function Badge({ className, variant = "default", ...props }: BadgeProps) {
   return (
     <div
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary-soft focus:ring-offset-2",
+        "inline-flex items-center rounded-lg px-2.5 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wider transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30",
         {
-          "bg-primary text-primary-text": variant === "default",
-          "bg-surface-raised text-text-secondary": variant === "secondary",
-          "border border-border text-text-primary bg-transparent": variant === "outline"
+          "bg-primary text-primary-text shadow-xs": variant === "default",
+          "bg-surface-raised border border-border/80 text-text-secondary": variant === "secondary",
+          "border border-border text-text-primary bg-surface/60": variant === "outline"
         },
         className
       )}

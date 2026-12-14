@@ -8,11 +8,15 @@ export function ThemeToggle() {
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-  // Avoid hydration mismatch — render nothing until client-side
+  // Avoid hydration mismatch — render placeholder until client-side
   useEffect(() => setMounted(true), []);
   if (!mounted) {
     return (
-      <button className="w-8 h-8 rounded-full bg-surface-raised border border-border flex items-center justify-center">
+      <button
+        type="button"
+        aria-label="Toggle theme"
+        className="w-11 h-11 sm:w-9 sm:h-9 rounded-xl bg-surface-raised border border-border/80 flex items-center justify-center shadow-xs"
+      >
         <span className="text-xs">🌓</span>
       </button>
     );
@@ -22,12 +26,14 @@ export function ThemeToggle() {
 
   return (
     <button
+      type="button"
       onClick={() => setTheme(isDark ? "light" : "dark")}
-      className="w-8 h-8 rounded-full bg-surface-raised border border-border flex items-center justify-center hover:bg-border transition-colors"
+      className="w-11 h-11 sm:w-9 sm:h-9 rounded-xl bg-surface-raised border border-border/80 flex items-center justify-center hover:bg-surface hover:border-border-focus/40 shadow-xs transition-all active:scale-95"
       title={`Switch to ${isDark ? "light" : "dark"} mode`}
+      aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
     >
       {isDark ? (
-        <Sun className="w-4 h-4 text-yellow-500" />
+        <Sun className="w-4 h-4 text-warning" />
       ) : (
         <Moon className="w-4 h-4 text-text-secondary" />
       )}

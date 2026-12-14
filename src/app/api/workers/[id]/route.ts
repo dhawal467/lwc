@@ -20,11 +20,13 @@ export async function PATCH(
   }
 
   const body = await request.json();
-  const { active, name } = body;
+  const { active, name, department, phone } = body;
 
   const updateData: any = {};
   if (typeof active === "boolean") updateData.active = active;
   if (typeof name === "string") updateData.name = name;
+  if (typeof department === "string") updateData.department = department;
+  if (typeof phone === "string" || phone === null) updateData.phone = phone;
 
   if (Object.keys(updateData).length === 0) {
     return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });

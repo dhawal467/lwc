@@ -1,31 +1,30 @@
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
+import { voidTreasuryTxGroup } from "@/lib/treasury/bridge";
 
 export async function DELETE(
-  request: Request,
+  _request: Request,
   { params }: { params: { paymentId: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const auth = await requireTreasuryAuth(true);
+  if (!auth.ok) return auth.response;
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Verify admin role
-  const role = user.app_metadata?.role;
-
-  if (role !== 'admin') {
-    return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
-  }
-
-  const { error } = await supabase
+  const { data: deletedPayment, error } = await auth.supabase
     .from("payment_ledger")
     .delete()
-    .eq("id", params.paymentId);
+    .eq("id", params.paymentId)
+    .select("id, treasury_tx_group_id")
+    .maybeSingle();
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  if (!deletedPayment) {
+    return NextResponse.json({ error: "Payment record not found" }, { status: 404 });
+  }
+
+  if (deletedPayment.treasury_tx_group_id) {
+    await voidTreasuryTxGroup(auth.supabase, deletedPayment.treasury_tx_group_id).catch(() => {});
   }
 
   return NextResponse.json({ success: true });

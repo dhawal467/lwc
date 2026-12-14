@@ -11,43 +11,47 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "var(--color-bg)",
+        background: "rgb(var(--rgb-bg) / <alpha-value>)",
         surface: {
-          DEFAULT: "var(--color-surface)",
-          raised: "var(--color-surface-raised)",
+          DEFAULT: "rgb(var(--rgb-surface) / <alpha-value>)",
+          raised: "rgb(var(--rgb-surface-raised) / <alpha-value>)",
         },
         border: {
-          DEFAULT: "var(--color-border)",
-          focus: "var(--color-border-focus)",
+          DEFAULT: "rgb(var(--rgb-border) / <alpha-value>)",
+          focus: "rgb(var(--rgb-border-focus) / <alpha-value>)",
         },
         primary: {
-          DEFAULT: "var(--color-primary)",
-          hover: "var(--color-primary-hover)",
-          soft: "var(--color-primary-soft)",
-          text: "var(--color-primary-text)",
+          DEFAULT: "rgb(var(--rgb-primary) / <alpha-value>)",
+          hover: "rgb(var(--rgb-primary-hover) / <alpha-value>)",
+          soft: "rgb(var(--rgb-primary-soft) / <alpha-value>)",
+          text: "rgb(var(--rgb-primary-text) / <alpha-value>)",
         },
         accent: {
-          DEFAULT: "var(--color-accent)",
-          hover: "var(--color-accent-hover)",
-          soft: "var(--color-accent-soft)",
+          DEFAULT: "rgb(var(--rgb-accent) / <alpha-value>)",
+          hover: "rgb(var(--rgb-accent-hover) / <alpha-value>)",
+          soft: "rgb(var(--rgb-accent-soft) / <alpha-value>)",
         },
         success: {
-          DEFAULT: "var(--color-success)",
-          soft: "var(--color-success-soft)",
+          DEFAULT: "rgb(var(--rgb-success) / <alpha-value>)",
+          soft: "rgb(var(--rgb-success-soft) / <alpha-value>)",
         },
         warning: {
-          DEFAULT: "var(--color-warning)",
-          soft: "var(--color-warning-soft)",
+          DEFAULT: "rgb(var(--rgb-warning) / <alpha-value>)",
+          soft: "rgb(var(--rgb-warning-soft) / <alpha-value>)",
         },
         danger: {
-          DEFAULT: "var(--color-danger)",
-          soft: "var(--color-danger-soft)",
+          DEFAULT: "rgb(var(--rgb-danger) / <alpha-value>)",
+          soft: "rgb(var(--rgb-danger-soft) / <alpha-value>)",
+        },
+        info: {
+          DEFAULT: "rgb(var(--rgb-info) / <alpha-value>)",
+          soft: "rgb(var(--rgb-info-soft) / <alpha-value>)",
         },
         text: {
-          primary: "var(--color-text-primary)",
-          secondary: "var(--color-text-secondary)",
-          muted: "var(--color-text-muted)",
-          inverse: "var(--color-text-inverse)",
+          primary: "rgb(var(--rgb-text-primary) / <alpha-value>)",
+          secondary: "rgb(var(--rgb-text-secondary) / <alpha-value>)",
+          muted: "rgb(var(--rgb-text-muted) / <alpha-value>)",
+          inverse: "rgb(var(--rgb-text-inverse) / <alpha-value>)",
         },
       },
       fontFamily: {

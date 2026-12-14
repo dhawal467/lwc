@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAddPayment } from "@/hooks/usePayments";
+import { TreasuryAccountSelect } from "@/components/treasury/TreasuryAccountSelect";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +35,10 @@ export function AddPaymentModal({
   const [type, setType] = useState<'advance' | 'partial' | 'final'>('advance');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState("");
+  const [walletNodeId, setWalletNodeId] = useState("");
+  const [medium, setMedium] = useState<'cash' | 'bank_upi'>('cash');
+  const [company, setCompany] = useState<'laxmi_wood_craft' | 'laxmi_industries'>('laxmi_wood_craft');
+  const [billType, setBillType] = useState<'kaccha_cash' | 'pakka_billed'>('kaccha_cash');
   const [error, setError] = useState<string | null>(null);
 
   const addPayment = useAddPayment(orderId);
@@ -44,6 +49,10 @@ export function AddPaymentModal({
       setType('advance');
       setDate(new Date().toISOString().split('T')[0]);
       setNotes("");
+      setWalletNodeId("");
+      setMedium("cash");
+      setCompany("laxmi_wood_craft");
+      setBillType("kaccha_cash");
       setError(null);
     }
   }, [open]);
@@ -64,6 +73,10 @@ export function AddPaymentModal({
         payment_type: type,
         payment_date: date,
         notes: notes.trim() || null,
+        wallet_node_id: walletNodeId || null,
+        medium,
+        company,
+        bill_type: billType,
       },
       {
         onSuccess: () => {
@@ -86,7 +99,7 @@ export function AddPaymentModal({
           <DialogTitle>Record Payment</DialogTitle>
         </DialogHeader>
 
-        <form id="add-payment-form" onSubmit={handleSubmit} className="px-6 py-4 space-y-6">
+        <form id="add-payment-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
           <div className="space-y-2">
             <Label htmlFor="amount">Amount (₹) *</Label>
             <div className="relative">
@@ -113,7 +126,7 @@ export function AddPaymentModal({
 
           <div className="space-y-2">
             <Label>Payment Type *</Label>
-            <div className="grid grid-cols-3 gap-2 p-1 bg-muted rounded-lg border border-border">
+            <div className="grid grid-cols-3 gap-2 p-1 bg-surface-raised rounded-lg border border-border">
               {(['advance', 'partial', 'final'] as const).map((t) => (
                 <button
                   key={t}
@@ -122,8 +135,8 @@ export function AddPaymentModal({
                   className={cn(
                     "py-1.5 text-xs font-semibold rounded-md transition-all capitalize",
                     type === t
-                      ? "bg-white text-primary shadow-sm"
-                      : "text-text-muted hover:text-text-secondary hover:bg-white/50"
+                      ? "bg-primary text-primary-text shadow-sm"
+                      : "text-text-muted hover:text-text-primary"
                   )}
                 >
                   {t}
@@ -131,6 +144,23 @@ export function AddPaymentModal({
               ))}
             </div>
           </div>
+
+          <TreasuryAccountSelect
+            id="receiving-wallet"
+            label="Receiving Treasury Account (Optional)"
+            emptyOptionLabel="Workshop Order Ledger Only (Unlinked)"
+            walletNodeId={walletNodeId}
+            onWalletChange={(id, inferredCompany) => {
+              setWalletNodeId(id);
+              if (inferredCompany) setCompany(inferredCompany);
+            }}
+            medium={medium}
+            onMediumChange={setMedium}
+            company={company}
+            onCompanyChange={setCompany}
+            billType={billType}
+            onBillTypeChange={setBillType}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="date">Payment Date *</Label>

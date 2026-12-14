@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { fetchJson } from "@/lib/fetch-json";
 import {
   WorkerPayrollRecord,
   PayrollTotals,
@@ -75,18 +76,12 @@ export function useMarkAttendance() {
 export function useToggleWorkerStatus() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, active }: { id: string; active: boolean }) => {
-      const res = await fetch(`/api/workers/${id}`, {
+    mutationFn: ({ id, active }: { id: string; active: boolean }) =>
+      fetchJson(`/api/workers/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ active }),
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Failed to update worker status");
-      }
-      return res.json();
-    },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workers"] });
       toast.success("Worker status updated");
@@ -100,18 +95,12 @@ export function useToggleWorkerStatus() {
 export function useAddWorker() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (worker: Partial<Worker>) => {
-      const res = await fetch("/api/workers", {
+    mutationFn: (worker: Partial<Worker>) =>
+      fetchJson("/api/workers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(worker),
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Failed to add worker");
-      }
-      return res.json();
-    },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workers"] });
       toast.success("Worker added successfully");
@@ -125,18 +114,12 @@ export function useAddWorker() {
 export function useUpdateWorker() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...updates }: Partial<Worker> & { id: string }) => {
-      const res = await fetch(`/api/workers/${id}`, {
+    mutationFn: ({ id, ...updates }: Partial<Worker> & { id: string }) =>
+      fetchJson(`/api/workers/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates),
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Failed to update worker");
-      }
-      return res.json();
-    },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workers"] });
       toast.success("Worker updated successfully");
@@ -150,16 +133,10 @@ export function useUpdateWorker() {
 export function useDeleteWorker() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetch(`/api/workers/${id}`, {
+    mutationFn: (id: string) =>
+      fetchJson(`/api/workers/${id}`, {
         method: "DELETE",
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Failed to delete worker");
-      }
-      return res.json();
-    },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workers"] });
       toast.success("Worker deleted");
@@ -185,20 +162,22 @@ export function useWorkerAttendanceSummary(workerId: string | null, month: strin
 export function useAddWorkerAdvance(workerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (data: { date: string; amount: number; notes?: string }) => {
-      const res = await fetch(`/api/workers/${workerId}/advances`, {
+    mutationFn: (data: {
+      date: string;
+      amount: number;
+      notes?: string;
+      wallet_node_id?: string | null;
+      medium?: "cash" | "bank_upi" | "cheque";
+      company?: "laxmi_wood_craft" | "laxmi_industries";
+    }) =>
+      fetchJson(`/api/workers/${workerId}/advances`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || "Failed to add worker advance");
-      }
-      return res.json();
-    },
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["worker-attendance-summary", workerId] });
+      queryClient.invalidateQueries({ queryKey: ["treasury"] });
       toast.success("Advance recorded successfully");
     },
     onError: (error: Error) => {
@@ -228,6 +207,9 @@ export function useSettlePayroll(month: string) {
     mutationFn: async (payload: {
       worker_id?: string;
       settle_all?: boolean;
+      wallet_node_id?: string | null;
+      medium?: "cash" | "bank_upi" | "cheque";
+      company?: "laxmi_wood_craft" | "laxmi_industries";
       records?: Array<{
         worker_id: string;
         shifts_count: number;
@@ -259,6 +241,7 @@ export function useSettlePayroll(month: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["workers-payroll", month] });
+      queryClient.invalidateQueries({ queryKey: ["treasury"] });
       toast.success("Payroll settlement snapshot saved successfully!");
     },
     onError: (error: Error) => {

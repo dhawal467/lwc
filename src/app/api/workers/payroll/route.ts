@@ -1,40 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { calculatePayroll, getMonthDateRange } from "@/lib/payroll";
+import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
+import { bridgeWorkerDisbursementToTreasury, voidTreasuryTxGroup } from "@/lib/treasury/bridge";
+import { isUuid } from "@/lib/treasury/validators";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const supabase = createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Check role: admin or manager (allow app_metadata, user_metadata, or users table)
-  let userRole = user.app_metadata?.role || user.user_metadata?.role;
-  if (userRole !== "admin" && userRole !== "manager") {
-    const { data: profile } = await supabase
-      .from("users")
-      .select("role")
-      .eq("id", user.id)
-      .single();
-    if (profile?.role) {
-      userRole = profile.role;
-    }
-  }
-
-  if (userRole !== "admin" && userRole !== "manager") {
-    return NextResponse.json(
-      { error: "Forbidden: Admin or Manager access required" },
-      { status: 403 }
-    );
-  }
+  const auth = await requireTreasuryAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
 
   const { searchParams } = new URL(request.url);
   const monthParam = searchParams.get("month");
@@ -103,41 +79,51 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const supabase = createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Check role: admin or manager
-  let userRole = user.app_metadata?.role || user.user_metadata?.role;
-  if (userRole !== "admin" && userRole !== "manager") {
-    const { data: profile } = await supabase
-      .from("users")
-      .select("role")
-      .eq("id", user.id)
-      .single();
-    if (profile?.role) {
-      userRole = profile.role;
-    }
-  }
-
-  if (userRole !== "admin" && userRole !== "manager") {
-    return NextResponse.json(
-      { error: "Forbidden: Admin or Manager access required" },
-      { status: 403 }
-    );
-  }
+  const auth = await requireTreasuryAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase, user } = auth;
 
   try {
     const body = await request.json();
     const nowIso = new Date().toISOString();
 
     if (body.settle_all && Array.isArray(body.records)) {
+      const workerIds = body.records.map((r: any) => r.worker_id).filter(Boolean);
+      const { data: existingSettlements } = await supabase
+        .from("payroll_settlements")
+        .select("treasury_tx_group_id")
+        .eq("month", body.month)
+        .in("worker_id", workerIds);
+
+      const priorGroupIds = Array.from(
+        new Set(
+          (existingSettlements ?? [])
+            .map((s) => s.treasury_tx_group_id)
+            .filter((id): id is string => Boolean(id))
+        )
+      );
+
+      const totalPayout = body.records.reduce(
+        (sum: number, r: any) => sum + Math.max(0, Number(r.net_paid) || 0),
+        0
+      );
+
+      let treasuryTxGroupId: string | null = null;
+      if (isUuid(body.wallet_node_id) && totalPayout > 0) {
+        treasuryTxGroupId = await bridgeWorkerDisbursementToTreasury({
+          supabase,
+          userId: user.id,
+          workerName: `${body.month} · ${body.records.length} artisans`,
+          kind: "payroll",
+          entryDate: nowIso.split("T")[0],
+          amount: totalPayout,
+          walletNodeId: body.wallet_node_id,
+          medium: body.medium === "bank_upi" || body.medium === "cheque" ? body.medium : "cash",
+          company: body.company === "laxmi_industries" ? "laxmi_industries" : "laxmi_wood_craft",
+          notes: body.notes || null,
+        });
+      }
+
       const recordsToUpsert = body.records.map((r: any) => ({
         worker_id: r.worker_id,
         month: body.month,
@@ -150,6 +136,7 @@ export async function POST(request: Request) {
         settled_by: user.id,
         settled_at: nowIso,
         notes: r.notes || null,
+        treasury_tx_group_id: treasuryTxGroupId,
       }));
 
       const { data, error } = await supabase
@@ -158,9 +145,11 @@ export async function POST(request: Request) {
         .select("id");
 
       if (error) {
+        await voidTreasuryTxGroup(supabase, treasuryTxGroupId).catch(() => {});
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
 
+      await Promise.all(priorGroupIds.map((gid) => voidTreasuryTxGroup(supabase, gid).catch(() => {})));
       return NextResponse.json({ success: true, count: data?.length || recordsToUpsert.length });
     }
 
@@ -169,6 +158,34 @@ export async function POST(request: Request) {
         { error: "worker_id and month are required" },
         { status: 400 }
       );
+    }
+
+    const { data: priorSettlement } = await supabase
+      .from("payroll_settlements")
+      .select("treasury_tx_group_id")
+      .eq("worker_id", body.worker_id)
+      .eq("month", body.month)
+      .maybeSingle();
+
+    let singleTxGroupId: string | null = null;
+    if (isUuid(body.wallet_node_id) && Number(body.net_paid) > 0) {
+      const { data: workerRow } = await supabase
+        .from("workers")
+        .select("name")
+        .eq("id", body.worker_id)
+        .single();
+      singleTxGroupId = await bridgeWorkerDisbursementToTreasury({
+        supabase,
+        userId: user.id,
+        workerName: workerRow?.name || body.worker_id,
+        kind: "payroll",
+        entryDate: nowIso.split("T")[0],
+        amount: Number(body.net_paid),
+        walletNodeId: body.wallet_node_id,
+        medium: body.medium === "bank_upi" || body.medium === "cheque" ? body.medium : "cash",
+        company: body.company === "laxmi_industries" ? "laxmi_industries" : "laxmi_wood_craft",
+        notes: body.notes || null,
+      });
     }
 
     const recordToUpsert = {
@@ -183,6 +200,7 @@ export async function POST(request: Request) {
       settled_by: user.id,
       settled_at: nowIso,
       notes: body.notes || null,
+      treasury_tx_group_id: singleTxGroupId,
     };
 
     const { data, error } = await supabase
@@ -192,7 +210,12 @@ export async function POST(request: Request) {
       .single();
 
     if (error) {
+      await voidTreasuryTxGroup(supabase, singleTxGroupId).catch(() => {});
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    if (priorSettlement?.treasury_tx_group_id) {
+      await voidTreasuryTxGroup(supabase, priorSettlement.treasury_tx_group_id).catch(() => {});
     }
 
     return NextResponse.json({ success: true, settlement: data });

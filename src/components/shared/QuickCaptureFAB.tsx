@@ -112,7 +112,7 @@ export function QuickCaptureFAB() {
       {/* FAB cluster */}
       <div
         ref={containerRef}
-        className="fixed bottom-24 right-6 z-50 lg:bottom-6 flex flex-col items-center gap-3"
+        className="fixed bottom-20 right-4 z-50 lg:bottom-6 lg:right-6 flex flex-col items-end gap-3"
       >
         {/* Fan-out action buttons */}
         {ACTIONS.map((action, i) => {

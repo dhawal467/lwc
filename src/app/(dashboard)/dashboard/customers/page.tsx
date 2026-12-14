@@ -25,11 +25,13 @@ export default function CustomersPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-display font-bold text-text-primary">Customers</h1>
-          <p className="text-text-secondary font-body mt-1">
-            {customers ? `${customers.length} total customers` : "Loading..."}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-[length:var(--text-hero)] font-display font-bold text-text-primary leading-tight">
+            Customers
+          </h1>
+          <p className="text-sm text-text-secondary font-body">
+            {customers ? `${customers.length} ${customers.length === 1 ? "client" : "clients"} · ` : ""}Client directory, contact numbers, and active order history.
           </p>
         </div>
         <Button
@@ -80,11 +82,13 @@ export default function CustomersPage() {
       {/* Empty State */}
       {!isLoading && !isError && filtered.length === 0 && (
         <Card className="border-dashed">
-          <CardContent className="py-12 text-center">
-            <div className="text-4xl mb-3">🪑</div>
+          <CardContent className="py-12 text-center space-y-2">
+            <div className="w-11 h-11 rounded-2xl bg-surface-raised border border-border mx-auto flex items-center justify-center text-text-muted">
+              <UserPlus className="w-5 h-5" />
+            </div>
             <p className="font-display font-semibold text-text-primary">No customers found</p>
-            <p className="text-sm text-text-secondary font-body mt-1">
-              {search ? `No results for "${search}"` : "Add your first customer to get started."}
+            <p className="text-sm text-text-secondary font-body">
+              {search ? `No results for "${search}"` : "Add your first customer to begin tracking orders."}
             </p>
           </CardContent>
         </Card>
@@ -93,7 +97,7 @@ export default function CustomersPage() {
       {/* Desktop Table */}
       {!isLoading && filtered.length > 0 && (
         <>
-          <div className="hidden md:block rounded-lg border border-border overflow-hidden bg-surface shadow-sm">
+          <div className="hidden md:block rounded-2xl border border-border/90 overflow-hidden bg-surface surface-bevel">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-surface-raised">

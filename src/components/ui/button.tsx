@@ -15,15 +15,15 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <Comp
         className={cn(
-          "inline-flex items-center justify-center rounded-md text-base font-body font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-soft disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
+          "inline-flex items-center justify-center rounded-xl text-sm font-body font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98]",
           {
-            "bg-primary text-white hover:bg-primary-hover hover:shadow-pop": variant === "default",
+            "bg-primary text-primary-text hover:bg-primary-hover": variant === "default",
             "bg-surface border border-border text-text-primary hover:bg-surface-raised": variant === "secondary",
-            "bg-transparent text-text-secondary hover:bg-surface-raised": variant === "ghost",
+            "bg-transparent text-text-secondary hover:bg-surface-raised hover:text-text-primary": variant === "ghost",
             "bg-danger-soft text-danger hover:bg-danger hover:text-white": variant === "danger",
-            "h-10 px-4": size === "default",
-            "h-9 px-3.5 text-sm": size === "sm",
-            "h-12 px-6": size === "lg",
+            "min-h-[42px] px-4": size === "default",
+            "min-h-[36px] px-3.5 text-xs": size === "sm",
+            "min-h-[48px] px-6 text-base": size === "lg",
             "h-11 w-11 p-0 shrink-0": size === "icon",
             "h-9 w-9 p-0 shrink-0": size === "icon-sm",
           },

@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800"
+     font-family="-apple-system, system-ui, sans-serif" fill="#fff" stroke="#000" stroke-width="1.5">
+  <rect x="0" y="0" width="1280" height="800" />
+
+  <!-- Sidebar stub -->
+  <rect x="0" y="0" width="256" height="800" />
+  <line x1="0" y1="64" x2="256" y2="64" />
+  <text x="24" y="40" font-size="20" font-weight="600" stroke="none" fill="#000">Laxmi Wood Craft</text>
+  <text x="24" y="296" font-size="14" font-weight="600" stroke="none" fill="#000">&gt; Fast Log &amp; Khata</text>
+
+  <!-- Topbar -->
+  <rect x="256" y="0" width="1024" height="64" />
+  <text x="288" y="40" font-size="14" font-weight="600" stroke="none" fill="#000">Fast Log Entry &amp; Party Khata</text>
+
+  <!-- Left Panel: 20-Sec Fast Entry Form (464px) -->
+  <g transform="translate(288,88)">
+    <rect x="0" y="0" width="464" height="680" rx="8" />
+    <text x="24" y="36" font-size="20" font-weight="600" stroke="none" fill="#000">Fast Entry Logger</text>
+    <text x="24" y="56" font-size="12" stroke="none" fill="#666">Double-entry post + same-day duplicate warning</text>
+
+    <!-- 5 Action Tabs -->
+    <g transform="translate(24,72)">
+      <rect x="0" y="0" width="416" height="40" rx="4" />
+      <rect x="4" y="4" width="80" height="32" rx="4" fill="#000" stroke="none" />
+      <text x="44" y="24" font-size="12" text-anchor="middle" stroke="none" fill="#fff">Expense</text>
+      <text x="128" y="24" font-size="12" text-anchor="middle" stroke="none" fill="#000">Money In</text>
+      <text x="212" y="24" font-size="12" text-anchor="middle" stroke="none" fill="#000">Party Pay</text>
+      <text x="296" y="24" font-size="12" text-anchor="middle" stroke="none" fill="#000">Transfer</text>
+      <text x="376" y="24" font-size="12" text-anchor="middle" stroke="none" fill="#000">Draw</text>
+    </g>
+
+    <!-- Amount -->
+    <g transform="translate(24,128)">
+      <text x="0" y="16" font-size="12" stroke="none" fill="#666">AMOUNT (INR) *</text>
+      <rect x="0" y="24" width="416" height="56" rx="4" />
+      <text x="16" y="60" font-size="28" font-weight="600" stroke="none" fill="#000">Rs 15,000</text>
+    </g>
+
+    <!-- Source Wallet / Bank + Destination Party -->
+    <g transform="translate(24,224)">
+      <text x="0" y="16" font-size="12" stroke="none" fill="#666">SOURCE WALLET OR BANK *</text>
+      <rect x="0" y="24" width="416" height="40" rx="4" />
+      <text x="12" y="49" font-size="14" stroke="none" fill="#000">Office Safe (Tijori) - Rs 85,000</text>
+    </g>
+    <g transform="translate(24,304)">
+      <text x="0" y="16" font-size="12" stroke="none" fill="#666">PARTY / VENDOR &amp; CATEGORY</text>
+      <rect x="0" y="24" width="416" height="40" rx="4" />
+      <text x="12" y="49" font-size="14" stroke="none" fill="#000">Sharma Wood Supplier (Raw Materials)</text>
+    </g>
+
+    <!-- Medium + Company + Billing Type -->
+    <g transform="translate(24,384)">
+      <text x="0" y="16" font-size="12" stroke="none" fill="#666">MEDIUM &amp; ENTITY &amp; BILL TYPE</text>
+      <rect x="0" y="24" width="200" height="40" rx="4" />
+      <text x="12" y="49" font-size="14" stroke="none" fill="#000">Cash | Bank/UPI</text>
+      <rect x="216" y="24" width="200" height="40" rx="4" />
+      <text x="228" y="49" font-size="14" stroke="none" fill="#000">LWC | Laxmi Ind.</text>
+      <rect x="0" y="72" width="200" height="40" rx="4" />
+      <text x="12" y="97" font-size="14" stroke="none" fill="#000">Kaccha | Pakka GST</text>
+      <rect x="216" y="72" width="200" height="40" rx="4" />
+      <text x="228" y="97" font-size="14" stroke="none" fill="#000">Optional Kasar Rs</text>
+    </g>
+
+    <!-- Receipt Upload + Submit -->
+    <g transform="translate(24,512)">
+      <rect x="0" y="0" width="280" height="40" rx="4" />
+      <text x="12" y="25" font-size="14" stroke="none" fill="#666">Notes / Bill #</text>
+      <rect x="296" y="0" width="120" height="40" rx="4" fill="#e6e6e6" />
+      <text x="356" y="25" font-size="12" text-anchor="middle" stroke="none" fill="#000">Upload Receipt</text>
+
+      <rect x="0" y="56" width="416" height="48" rx="4" fill="#000" />
+      <text x="208" y="85" font-size="14" font-weight="600" text-anchor="middle" stroke="none" fill="#fff">Post Entry (&gt;500 = Pending Approval)</text>
+    </g>
+    <rect x="-4" y="-4" width="472" height="688" rx="8" fill="none" stroke="#d33" stroke-dasharray="4 4" />
+    <text x="440" y="16" font-size="12" font-weight="600" stroke="none" fill="#d33">[1]</text>
+  </g>
+
+  <!-- Right Panel: Party Khata Directory & Running Ledger (472px) -->
+  <g transform="translate(776,88)">
+    <rect x="0" y="0" width="472" height="680" rx="8" />
+    <text x="24" y="36" font-size="20" font-weight="600" stroke="none" fill="#000">Party Khata Ledger</text>
+    <text x="24" y="56" font-size="12" stroke="none" fill="#666">Clients synced from LWC + Vendors + Karigars (Pakka / Kaccha)</text>
+
+    <!-- Tabs: Clients | Vendors | Karigars -->
+    <g transform="translate(24,72)">
+      <rect x="0" y="0" width="424" height="40" rx="4" />
+      <rect x="4" y="4" width="136" height="32" rx="4" fill="#000" stroke="none" />
+      <text x="72" y="24" font-size="12" text-anchor="middle" stroke="none" fill="#fff">Clients (Receivable)</text>
+      <text x="212" y="24" font-size="12" text-anchor="middle" stroke="none" fill="#000">Vendors (Payable)</text>
+      <text x="352" y="24" font-size="12" text-anchor="middle" stroke="none" fill="#000">Karigars</text>
+    </g>
+
+    <!-- Search + Bill Type Filter -->
+    <g transform="translate(24,128)">
+      <rect x="0" y="0" width="264" height="40" rx="4" />
+      <text x="12" y="25" font-size="14" stroke="none" fill="#666">Search party name...</text>
+      <rect x="280" y="0" width="144" height="40" rx="4" />
+      <text x="352" y="25" font-size="12" text-anchor="middle" stroke="none" fill="#000">All | Pakka | Kaccha</text>
+    </g>
+
+    <!-- Summary Strip -->
+    <g transform="translate(24,184)">
+      <rect x="0" y="0" width="424" height="64" rx="4" fill="#e6e6e6" />
+      <text x="16" y="24" font-size="12" stroke="none" fill="#666">TOTAL RECEIVABLES / FLOATING PDCs</text>
+      <text x="16" y="48" font-size="20" font-weight="600" stroke="none" fill="#000">Rs 5,05,000  |  1 PDC (Rs 80,000)</text>
+    </g>
+
+    <!-- Ledger List Rows -->
+    <g transform="translate(24,264)">
+      <rect x="0" y="0" width="424" height="80" rx="4" />
+      <text x="16" y="28" font-size="14" font-weight="600" stroke="none" fill="#000">Gupta Interiors (Synced LWC Customer)</text>
+      <text x="16" y="48" font-size="12" stroke="none" fill="#666">Pakka Due: Rs 2,00,000 · Kaccha: Rs 1,20,000 · 1 PDC</text>
+      <text x="408" y="32" font-size="14" font-weight="600" text-anchor="end" stroke="none" fill="#000">Rs 3,20,000</text>
+      <text x="408" y="52" font-size="12" text-anchor="end" stroke="none" fill="#666">View Khata -&gt;</text>
+
+      <rect x="0" y="96" width="424" height="80" rx="4" />
+      <text x="16" y="124" font-size="14" font-weight="600" stroke="none" fill="#000">Sharma Wood Supplier (Vendor)</text>
+      <text x="16" y="144" font-size="12" stroke="none" fill="#666">Pakka Payable: Rs 1,50,000 · Cheque #004521 PDC</text>
+      <text x="408" y="128" font-size="14" font-weight="600" text-anchor="end" stroke="none" fill="#000">Rs 1,50,000</text>
+
+      <rect x="0" y="192" width="424" height="192" rx="4" fill="#e6e6e6" />
+      <text x="16" y="224" font-size="14" stroke="none" fill="#666">Click row -&gt; /khata/[nodeId] Running Ledger + Add Bill / Kasar modal</text>
+    </g>
+    <rect x="-4" y="-4" width="480" height="688" rx="8" fill="none" stroke="#d33" stroke-dasharray="4 4" />
+    <text x="448" y="16" font-size="12" font-weight="600" stroke="none" fill="#d33">[2]</text>
+  </g>
+</svg>

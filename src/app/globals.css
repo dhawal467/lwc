@@ -1,115 +1,177 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  /* Backgrounds */
-  --color-bg:           #F7F4F0;   /* Warm linen — main app background */
-  --color-surface:      #FFFFFF;   /* Pure white — cards, modals, sidebars */
-  --color-surface-raised: #FDFCFB; /* Subtle lift — hover states, dropdowns */
-  --color-border:       #E8E2DA;   /* Warm gray border */
-  --color-border-focus: #C4703F;   /* Primary color on focused inputs */
+  /* Light Mode: Warm Gallery Travertine & Parchment */
+  --color-bg:             #F6F3EC;
+  --color-surface:        #FFFFFF;
+  --color-surface-raised: #EFEBE2;
+  --color-border:         #DDD8CE;
+  --color-border-focus:   #B45309;
 
-  /* Brand Primary — Terracotta / Warm Amber */
-  --color-primary:      #C4703F;   /* Main CTA, active states */
-  --color-primary-hover:#B0602F;   /* Button hover */
-  --color-primary-soft: #F5E6DB;   /* Chip backgrounds, highlight fills */
-  --color-primary-text: #FFFFFF;   /* Text on primary backgrounds */
+  /* Brand Primary — Burnished Timber Amber (AA+ with white) */
+  --color-primary:        #B45309;
+  --color-primary-hover:  #9A4406;
+  --color-primary-soft:   #FDF4E7;
+  --color-primary-text:   #FFFFFF;
 
-  /* Accent — Electric Blue (interactive utility) */
-  --color-accent:       #4F7BE8;   /* Links, focus rings, secondary actions */
-  --color-accent-hover: #3A67D4;
-  --color-accent-soft:  #E3ECFC;   /* Accent chip backgrounds */
+  /* Accent — Precision Slate Blue */
+  --color-accent:         #2563EB;
+  --color-accent-hover:   #1D4ED8;
+  --color-accent-soft:    #EFF6FF;
 
-  /* Semantic — Status Colors */
-  --color-success:      #3BAC6F;
-  --color-success-soft: #E2F5EC;
-  --color-warning:      #E5A220;
-  --color-warning-soft: #FEF4DC;
-  --color-danger:       #DC4B3E;
-  --color-danger-soft:  #FDECEA;
-  --color-info:         #4F7BE8;
-  --color-info-soft:    #E3ECFC;
+  /* Semantic Status Colors (Data only) */
+  --color-success:        #16804A;
+  --color-success-soft:   #ECFDF3;
+  --color-warning:        #B7791F;
+  --color-warning-soft:   #FEF8E8;
+  --color-danger:         #C9352E;
+  --color-danger-soft:    #FEF2F2;
+  --color-info:           #2563EB;
+  --color-info-soft:      #EFF6FF;
 
-  /* Text */
-  --color-text-primary:   #1C1917;   /* Headings, labels */
-  --color-text-secondary: #6B6560;   /* Descriptions, subtext */
-  --color-text-muted:     #A39E98;   /* Placeholders, disabled */
-  --color-text-inverse:   #FFFFFF;   /* Text on dark/primary backgrounds */
+  /* Text Hierarchy */
+  --color-text-primary:   #141210;
+  --color-text-secondary: #534D45;
+  --color-text-muted:     #787168;
+  --color-text-inverse:   #FFFFFF;
 
-  /* Shadows */
-  --shadow-xs:  0 1px 2px 0 rgba(28, 25, 23, 0.05);
-  --shadow-sm:  0 2px 8px 0 rgba(28, 25, 23, 0.08);
-  --shadow-md:  0 4px 16px 0 rgba(28, 25, 23, 0.10);
-  --shadow-lg:  0 8px 32px 0 rgba(28, 25, 23, 0.12);
-  --shadow-pop: 0 4px 20px 0 rgba(196, 112, 63, 0.20);  /* Primary color glow */
+  /* Restraint Elevation Shadows (zero hazy glows) */
+  --shadow-xs:  0 1px 1px 0 rgba(20, 18, 16, 0.03);
+  --shadow-sm:  0 2px 6px -1px rgba(20, 18, 16, 0.05);
+  --shadow-md:  0 8px 20px -4px rgba(20, 18, 16, 0.08);
+  --shadow-lg:  0 18px 36px -6px rgba(20, 18, 16, 0.12);
+  --shadow-pop: 0 4px 12px -2px rgba(180, 83, 9, 0.24);
 
   /* Border Radius */
-  --radius-sm:   6px;    /* Badges, small chips */
-  --radius-md:   10px;   /* Buttons, inputs, small cards */
-  --radius-lg:   16px;   /* Standard cards */
-  --radius-xl:   20px;   /* Modals, bottom sheets */
-  --radius-2xl:  28px;   /* Large hero cards, stat cards */
+  --radius-sm:   6px;
+  --radius-md:   10px;
+  --radius-lg:   14px;
+  --radius-xl:   18px;
+  --radius-2xl:  24px;
 
   /* Typography */
-  --font-display: 'Bricolage Grotesque', sans-serif;
-  --font-body:    'Plus Jakarta Sans', sans-serif;
+  --font-display: 'Bricolage Grotesque', -apple-system, sans-serif;
+  --font-body:    'Plus Jakarta Sans', -apple-system, sans-serif;
   --font-mono:    'JetBrains Mono', monospace;
+
+  /* Fluid Clamps & Precision Motion */
+  --text-hero:    clamp(1.65rem, 2.6vw, 2.15rem);
+  --text-kpi:     clamp(1.55rem, 2.2vw, 2rem);
+  --ease-out:     cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-spring:  cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* RGB Channel Tokens for Tailwind Alpha Modifiers */
+  --rgb-bg:             246 243 236;
+  --rgb-surface:        255 255 255;
+  --rgb-surface-raised: 239 235 226;
+  --rgb-border:         221 216 206;
+  --rgb-border-focus:   180 83 9;
+  --rgb-primary:        180 83 9;
+  --rgb-primary-hover:  154 68 6;
+  --rgb-primary-soft:   253 244 231;
+  --rgb-primary-text:   255 255 255;
+  --rgb-accent:         37 99 235;
+  --rgb-accent-hover:   29 78 216;
+  --rgb-accent-soft:    239 246 255;
+  --rgb-success:        22 128 74;
+  --rgb-success-soft:   236 253 243;
+  --rgb-warning:        183 121 31;
+  --rgb-warning-soft:   254 248 232;
+  --rgb-danger:         201 53 46;
+  --rgb-danger-soft:    254 242 242;
+  --rgb-info:           37 99 235;
+  --rgb-info-soft:      239 246 255;
+  --rgb-text-primary:   20 18 16;
+  --rgb-text-secondary: 83 77 69;
+  --rgb-text-muted:     120 113 104;
+  --rgb-text-inverse:   255 255 255;
 }
 
 .dark {
-  /* Backgrounds */
-  --color-bg:           #141210;   /* Near-black, warm tint */
-  --color-surface:      #1E1B18;   /* Card surfaces */
-  --color-surface-raised: #252118; /* Elevated elements */
-  --color-border:       #302B25;   /* Warm dark border */
-  --color-border-focus: #D4865A;
+  /* Dark Mode: Smoked Charcoal Walnut Atelier */
+  color-scheme: dark;
+  --color-bg:             #0B0A09;
+  --color-surface:        #131210;
+  --color-surface-raised: #1C1A17;
+  --color-border:         #2C2824;
+  --color-border-focus:   #C86416;
 
-  /* Brand Primary — Slightly lighter for dark mode readability */
-  --color-primary:      #D4865A;
-  --color-primary-hover:#E0976A;
-  --color-primary-soft: #2C1E14;
-  --color-primary-text: #FFFFFF;
+  /* Brand Primary — Rich Brushed Amber (AA+ contrast on white button labels) */
+  --color-primary:        #C25E12;
+  --color-primary-hover:  #D96E1C;
+  --color-primary-soft:   #26170B;
+  --color-primary-text:   #FFFFFF;
 
   /* Accent */
-  --color-accent:       #6B93F0;
-  --color-accent-hover: #7EA3F5;
-  --color-accent-soft:  #1A2340;
+  --color-accent:         #60A5FA;
+  --color-accent-hover:   #93C5FD;
+  --color-accent-soft:    #111C2D;
 
   /* Semantic */
-  --color-success:      #4EC47D;
-  --color-success-soft: #0F2A1A;
-  --color-warning:      #F0B340;
-  --color-warning-soft: #251A03;
-  --color-danger:       #F06060;
-  --color-danger-soft:  #270F0F;
-  --color-info:         #6B93F0;
-  --color-info-soft:    #1A2340;
+  --color-success:        #3ECF8E;
+  --color-success-soft:   #0D2419;
+  --color-warning:        #F0B340;
+  --color-warning-soft:   #261C09;
+  --color-danger:         #F25F5C;
+  --color-danger-soft:    #2A1111;
+  --color-info:           #60A5FA;
+  --color-info-soft:      #111C2D;
 
   /* Text */
-  --color-text-primary:   #F2EDE8;
-  --color-text-secondary: #9E978F;
-  --color-text-muted:     #6B6460;
-  --color-text-inverse:   #1C1917;
+  --color-text-primary:   #F5F3EF;
+  --color-text-secondary: #ABA49B;
+  --color-text-muted:     #7A736B;
+  --color-text-inverse:   #0B0A09;
 
-  /* Shadows */
-  --shadow-xs:  0 1px 2px 0 rgba(0, 0, 0, 0.20);
-  --shadow-sm:  0 2px 8px 0 rgba(0, 0, 0, 0.30);
-  --shadow-md:  0 4px 16px 0 rgba(0, 0, 0, 0.35);
-  --shadow-lg:  0 8px 32px 0 rgba(0, 0, 0, 0.40);
-  --shadow-pop: 0 4px 20px 0 rgba(212, 134, 90, 0.25);
+  /* Architectural Depth Shadows */
+  --shadow-xs:  0 1px 1px 0 rgba(0, 0, 0, 0.25);
+  --shadow-sm:  0 2px 8px -1px rgba(0, 0, 0, 0.42);
+  --shadow-md:  0 8px 24px -4px rgba(0, 0, 0, 0.55);
+  --shadow-lg:  0 20px 44px -8px rgba(0, 0, 0, 0.68);
+  --shadow-pop: 0 4px 14px -2px rgba(194, 94, 18, 0.3);
+
+  /* Dark Mode RGB Channel Tokens */
+  --rgb-bg:             11 10 9;
+  --rgb-surface:        19 18 16;
+  --rgb-surface-raised: 28 26 23;
+  --rgb-border:         44 40 36;
+  --rgb-border-focus:   200 100 22;
+  --rgb-primary:        194 94 18;
+  --rgb-primary-hover:  217 110 28;
+  --rgb-primary-soft:   38 23 11;
+  --rgb-primary-text:   255 255 255;
+  --rgb-accent:         96 165 250;
+  --rgb-accent-hover:   147 197 253;
+  --rgb-accent-soft:    17 28 45;
+  --rgb-success:        62 207 142;
+  --rgb-success-soft:   13 36 25;
+  --rgb-warning:        240 179 64;
+  --rgb-warning-soft:   38 28 9;
+  --rgb-danger:         242 95 92;
+  --rgb-danger-soft:    42 17 17;
+  --rgb-info:           96 165 250;
+  --rgb-info-soft:      17 28 45;
+  --rgb-text-primary:   245 243 239;
+  --rgb-text-secondary: 171 164 155;
+  --rgb-text-muted:     122 115 107;
+  --rgb-text-inverse:   11 10 9;
 }
 
 body {
   background-color: var(--color-bg);
   color: var(--color-text-primary);
   font-family: var(--font-body);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
+  letter-spacing: -0.025em;
 }
 
 /* Custom Scrollbar Utility */
@@ -120,19 +182,17 @@ h1, h2, h3, h4, h5, h6 {
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  @apply rounded-full transition-colors;
-  background-color: var(--color-border);
+  background: var(--color-border);
+  border-radius: 9999px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-primary-hover);
+  background: var(--color-text-muted);
 }
 
-/* Hide scrollbar but allow scrolling */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
 .hide-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-.hide-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-

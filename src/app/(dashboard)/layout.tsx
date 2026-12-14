@@ -1,7 +1,9 @@
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { Footer } from "@/components/layout/Footer";
 import { MobileNav, MobileDrawer, MobileDrawerProvider } from "@/components/layout/MobileNav";
 import { QuickCaptureFAB } from "@/components/shared/QuickCaptureFAB";
+import { AtelierBackdrop } from "@/components/shared/AtelierBackdrop";
 
 export default function DashboardLayout({
   children,
@@ -10,20 +12,21 @@ export default function DashboardLayout({
 }) {
   return (
     <MobileDrawerProvider>
-      <div className="min-h-screen bg-background">
-        <Sidebar />
-        <div className="flex flex-col lg:ml-64 min-h-screen">
-          <Topbar />
-          <main className="flex-1 p-4 md:p-8 pb-24 lg:pb-8">
-            {children}
-          </main>
+      <div className="relative min-h-screen bg-background">
+        <AtelierBackdrop />
+        <div className="relative z-10 min-h-screen">
+          <Sidebar />
+          <div className="flex flex-col lg:ml-64 min-h-screen">
+            <Topbar />
+            <main className="flex-1 p-4 md:p-8 pb-24 lg:pb-10">
+              {children}
+            </main>
+            <Footer />
+          </div>
+          <MobileNav />
+          <MobileDrawer />
+          <QuickCaptureFAB />
         </div>
-        {/* Mobile: bottom tab bar */}
-        <MobileNav />
-        {/* Mobile: full-screen nav drawer */}
-        <MobileDrawer />
-        {/* Global Quick Capture FAB */}
-        <QuickCaptureFAB />
       </div>
     </MobileDrawerProvider>
   );

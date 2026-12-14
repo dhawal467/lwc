@@ -163,15 +163,19 @@ export default function WorkersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-display font-bold text-text-primary">Workers & Attendance</h1>
-          <p className="text-sm text-text-secondary mt-1">Daily roster, shift logs, and wage ledger</p>
+    <div className="space-y-6 max-w-7xl mx-auto pb-24 lg:pb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-[length:var(--text-hero)] font-display font-bold text-text-primary leading-tight">
+            Workers &amp; Attendance
+          </h1>
+          <p className="text-sm text-text-secondary">
+            Daily shift logs, artisan directory, and monthly wage ledger
+          </p>
         </div>
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <Link href="/dashboard/workers/payroll">
-            <Button variant="secondary" className="gap-2 border-border shadow-xs hover:bg-surface-raised min-h-[44px]">
+            <Button variant="secondary" className="gap-2 border-border/90 shadow-xs hover:bg-surface-raised min-h-[44px]">
               <Wallet className="w-4 h-4 text-primary" />
               <span>Wage Ledger & Payroll</span>
             </Button>
@@ -185,26 +189,30 @@ export default function WorkersPage() {
         </div>
       </div>
 
-      <div className="flex gap-4 border-b border-border items-center overflow-x-auto">
+      {/* Segmented Control */}
+      <div className="inline-flex p-1 rounded-2xl bg-surface-raised border border-border/80 gap-1 overflow-x-auto max-w-full">
         <button
           onClick={() => setActiveTab("attendance")}
-          className={`py-3 px-4 font-semibold whitespace-nowrap min-h-[44px] ${activeTab === "attendance" ? "border-b-2 border-primary text-primary" : "text-text-secondary"}`}
+          className={cn(
+            "px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap min-h-[40px] transition-all active:scale-[0.98]",
+            activeTab === "attendance"
+              ? "bg-surface text-text-primary shadow-xs border border-border/70"
+              : "text-text-secondary hover:text-text-primary"
+          )}
         >
           Daily Attendance
         </button>
         <button
           onClick={() => setActiveTab("directory")}
-          className={`py-3 px-4 font-semibold whitespace-nowrap min-h-[44px] ${activeTab === "directory" ? "border-b-2 border-primary text-primary" : "text-text-secondary"}`}
+          className={cn(
+            "px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap min-h-[40px] transition-all active:scale-[0.98]",
+            activeTab === "directory"
+              ? "bg-surface text-text-primary shadow-xs border border-border/70"
+              : "text-text-secondary hover:text-text-primary"
+          )}
         >
           Artisan Directory
         </button>
-        <Link
-          href="/dashboard/workers/payroll"
-          className="py-3 px-4 font-semibold text-text-secondary hover:text-primary transition-colors flex items-center gap-1.5 whitespace-nowrap min-h-[44px]"
-        >
-          <Wallet className="w-4 h-4" />
-          <span>Wage Ledger</span>
-        </Link>
       </div>
 
       {activeTab === "directory" && (
@@ -431,12 +439,12 @@ export default function WorkersPage() {
           </div>
 
           {/* ── Desktop Matrix Table (hidden md:block) ── */}
-          <div className="hidden md:block bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
+          <div className="hidden md:block bg-surface border border-border/90 rounded-2xl surface-bevel overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="bg-surface-raised border-b border-border">
+                <thead className="bg-surface-raised border-b border-border/80 text-[11px] font-mono">
                   <tr>
-                    <th className="px-6 py-4 font-semibold text-text-secondary uppercase tracking-wider sticky left-0 bg-surface-raised z-10 w-48">Worker</th>
+                    <th className="px-6 py-4 font-semibold text-text-secondary uppercase tracking-wider sticky left-0 bg-surface-raised z-10 w-48">Artisan</th>
                     {last7Days.map((dateStr) => {
                       const dateObj = new Date(dateStr);
                       const dayLabel = dateObj.toLocaleDateString("en-US", { weekday: "short", day: "numeric" });
@@ -448,13 +456,24 @@ export default function WorkersPage() {
                     })}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-border/70">
                   {workersLoading || attendanceLoading ? (
-                    <tr><td colSpan={8} className="p-4 text-center">Loading matrix...</td></tr>
-                  ) : workers?.map((worker) => (
-                    <tr key={worker.id} className="hover:bg-surface-raised transition-colors group">
+                    <tr><td colSpan={8} className="p-8 text-center text-text-secondary">Loading matrix...</td></tr>
+                  ) : !workers || workers.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="p-12 text-center space-y-2">
+                        <p className="font-display font-semibold text-text-primary text-base">
+                          No active artisans found
+                        </p>
+                        <p className="text-xs text-text-secondary">
+                          Switch to Artisan Directory to add your shop floor workers, then tap any cell to log shifts.
+                        </p>
+                      </td>
+                    </tr>
+                  ) : workers.map((worker) => (
+                    <tr key={worker.id} className="hover:bg-surface-raised/70 transition-colors group">
                       <td 
-                        className="px-6 py-4 font-medium text-text-primary sticky left-0 bg-surface group-hover:bg-surface-raised z-10 border-r border-border shadow-[1px_0_0_0_var(--border)] cursor-pointer hover:text-primary hover:underline transition-colors"
+                        className="px-6 py-4 font-medium text-text-primary sticky left-0 bg-surface group-hover:bg-surface-raised z-10 border-r border-border/80 cursor-pointer hover:text-primary hover:underline transition-colors"
                         onClick={() => setSummaryWorker(worker)}
                       >
                         {worker.name}
@@ -463,17 +482,17 @@ export default function WorkersPage() {
                         const attendance = getAttendanceForDay(worker.id, dateStr);
                         const shifts = attendance?.shifts_worked || 0;
                         
-                        let btnClass = "bg-gray-100 text-gray-500 hover:bg-gray-200 border-gray-200"; // 0
-                        if (shifts === 1) btnClass = "bg-yellow-100 text-yellow-700 hover:bg-yellow-200 border-yellow-200";
-                        else if (shifts === 1.5) btnClass = "bg-orange-100 text-orange-700 hover:bg-orange-200 border-orange-200";
-                        else if (shifts === 2) btnClass = "bg-green-100 text-green-700 hover:bg-green-200 border-green-200";
+                        let btnClass = "bg-surface-raised text-text-muted hover:bg-border/40 border-border";
+                        if (shifts === 1) btnClass = "bg-warning-soft text-warning hover:opacity-90 border-warning/35";
+                        else if (shifts === 1.5) btnClass = "bg-primary-soft text-primary hover:opacity-90 border-primary/35";
+                        else if (shifts === 2) btnClass = "bg-success-soft text-success hover:opacity-90 border-success/35";
 
                         return (
-                          <td key={dateStr} className="px-4 py-3 text-center border-r border-gray-50 last:border-0 relative">
+                          <td key={dateStr} className="px-4 py-3 text-center border-r border-border/40 last:border-0 relative">
                             <button
                               onClick={() => handleToggleAttendance(worker.id, dateStr, shifts)}
                               disabled={markAttendanceMutation.isPending}
-                              className={`w-10 h-10 rounded-md shadow-sm font-bold transition-all active:scale-95 border ${btnClass}`}
+                              className={`w-10 h-10 rounded-xl shadow-xs font-mono font-bold transition-all active:scale-95 border ${btnClass}`}
                             >
                               {shifts}
                             </button>

@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,8 @@ import { Label } from "@/components/ui/label";
 import { Loader2, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Worker, useWorkerAttendanceSummary, useAddWorkerAdvance } from "@/hooks/useWorkers";
+import { TreasuryAccountSelect } from "@/components/treasury/TreasuryAccountSelect";
+import type { TreasuryCompanyTag } from "@/lib/treasury/types";
 
 interface WorkerAttendanceModalProps {
   worker: Worker | null;
@@ -64,9 +66,21 @@ export function WorkerAttendanceModal({ worker, onClose }: WorkerAttendanceModal
   const [advDate, setAdvDate] = useState(now.toISOString().split("T")[0]);
   const [advAmount, setAdvAmount] = useState("");
   const [advNotes, setAdvNotes] = useState("");
+  const [advWalletId, setAdvWalletId] = useState("");
+  const [advMedium, setAdvMedium] = useState<"cash" | "bank_upi">("cash");
+  const [advCompany, setAdvCompany] = useState<TreasuryCompanyTag>("laxmi_wood_craft");
 
   const { data, isLoading } = useWorkerAttendanceSummary(worker?.id ?? null, currentMonth);
   const addAdvance = useAddWorkerAdvance(worker?.id ?? "");
+
+  useEffect(() => {
+    setShowAddAdvance(false);
+    setAdvAmount("");
+    setAdvNotes("");
+    setAdvWalletId("");
+    setAdvMedium("cash");
+    setAdvCompany("laxmi_wood_craft");
+  }, [worker?.id]);
 
   const attendance: any[] = data?.attendance ?? [];
   const advances: any[] = data?.advances ?? [];
@@ -86,12 +100,22 @@ export function WorkerAttendanceModal({ worker, onClose }: WorkerAttendanceModal
     if (!amount || amount <= 0) return;
 
     addAdvance.mutate(
-      { date: advDate, amount, notes: advNotes.trim() || undefined },
+      {
+        date: advDate,
+        amount,
+        notes: advNotes.trim() || undefined,
+        wallet_node_id: advWalletId || null,
+        medium: advMedium,
+        company: advCompany,
+      },
       {
         onSuccess: () => {
           setShowAddAdvance(false);
           setAdvAmount("");
           setAdvNotes("");
+          setAdvWalletId("");
+          setAdvMedium("cash");
+          setAdvCompany("laxmi_wood_craft");
         },
       }
     );
@@ -134,10 +158,10 @@ export function WorkerAttendanceModal({ worker, onClose }: WorkerAttendanceModal
 
         {/* Summary Badges */}
         <div className="flex gap-3 px-1">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold bg-green-50 text-green-700 border border-green-200">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold bg-success-soft text-success border border-success/30">
             🕒 {summary.totalShifts} shifts
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold bg-orange-50 text-orange-700 border border-orange-200">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold bg-warning-soft text-warning border border-warning/30">
             ₹ {Number(summary.totalAdvances).toLocaleString()} advances
           </span>
         </div>
@@ -278,6 +302,21 @@ export function WorkerAttendanceModal({ worker, onClose }: WorkerAttendanceModal
                   className="h-8 text-xs mt-0.5"
                 />
               </div>
+              <TreasuryAccountSelect
+                id="adv-wallet"
+                label="Deduct From Account (Optional)"
+                emptyOptionLabel="Standalone (No Treasury deduction)"
+                walletNodeId={advWalletId}
+                onWalletChange={(id, inferredCompany) => {
+                  setAdvWalletId(id);
+                  if (inferredCompany) setAdvCompany(inferredCompany);
+                }}
+                medium={advMedium}
+                onMediumChange={setAdvMedium}
+                company={advCompany}
+                onCompanyChange={setAdvCompany}
+                compact
+              />
               <Button type="submit" size="sm" className="w-full h-7 text-xs" disabled={addAdvance.isPending}>
                 {addAdvance.isPending ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
                 Record Advance
@@ -301,7 +340,7 @@ export function WorkerAttendanceModal({ worker, onClose }: WorkerAttendanceModal
                   {advances.map((adv: any) => (
                     <tr key={adv.id} className="border-b border-border last:border-0 hover:bg-surface-raised/50 transition-colors">
                       <td className="px-3 py-2 text-text-secondary">{new Date(adv.date).toLocaleDateString("en-IN")}</td>
-                      <td className="px-3 py-2 text-right font-semibold text-orange-700">₹{Number(adv.amount).toLocaleString()}</td>
+                      <td className="px-3 py-2 text-right font-semibold text-warning">₹{Number(adv.amount).toLocaleString()}</td>
                       <td className="px-3 py-2 text-text-muted">{adv.notes || "—"}</td>
                     </tr>
                   ))}

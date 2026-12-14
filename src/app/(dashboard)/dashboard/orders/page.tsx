@@ -23,13 +23,15 @@ const STATUS_OPTIONS = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
+const SKELETON_WIDTHS = ["64%", "78%", "58%", "84%", "72%", "62%", "52%"];
+
 // Row-level Skeleton for the loading state
 function SkeletonRow() {
   return (
     <tr>
-      {[...Array(7)].map((_, i) => (
+      {SKELETON_WIDTHS.map((width, i) => (
         <td key={i} className="px-6 py-4">
-          <div className="h-4 bg-border/50 rounded animate-pulse" style={{ width: `${60 + Math.random() * 40}%` }} />
+          <div className="h-4 bg-border/50 rounded animate-pulse" style={{ width }} />
         </td>
       ))}
     </tr>
@@ -101,32 +103,34 @@ export default function OrdersPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-display font-bold text-text-primary">Orders</h1>
-          <p className="text-text-secondary font-body mt-1">
-            {orders ? `${filtered.length} order${filtered.length !== 1 ? "s" : ""}` : "Loading..."}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-[length:var(--text-hero)] font-display font-bold text-text-primary leading-tight">
+            Orders &amp; Job Cards
+          </h1>
+          <p className="text-sm text-text-secondary font-body">
+            {orders ? `${filtered.length} active ${filtered.length === 1 ? "job" : "jobs"} · ` : ""}Track live production stages, priorities, and delivery dates.
           </p>
         </div>
-        <div className="flex w-full sm:w-auto items-center gap-2">
+        <div className="flex w-full sm:w-auto items-center gap-2 flex-wrap">
           {isAdmin && (
-            <Link href="/dashboard/orders/recycle-bin">
-              <Button variant="secondary" className="w-full sm:w-auto flex items-center gap-2">
-                <Trash className="w-4 h-4" />
-                Recycle Bin
+            <Link href="/dashboard/orders/recycle-bin" className="flex-1 sm:flex-none">
+              <Button variant="secondary" size="sm" className="w-full sm:w-auto gap-1.5 whitespace-nowrap">
+                <Trash className="w-3.5 h-3.5" />
+                <span>Recycle Bin</span>
               </Button>
             </Link>
           )}
-          <Link href="/dashboard/orders/completed">
-            <Button variant="secondary" className="w-full sm:w-auto flex items-center gap-2">
-              <Archive className="w-4 h-4" />
-              Archive
+          <Link href="/dashboard/orders/completed" className="flex-1 sm:flex-none">
+            <Button variant="secondary" size="sm" className="w-full sm:w-auto gap-1.5 whitespace-nowrap">
+              <Archive className="w-3.5 h-3.5" />
+              <span>Archive</span>
             </Button>
           </Link>
-          <Link href="/dashboard/orders/new">
-            <Button variant="default" className="w-full sm:w-auto flex items-center gap-2">
-              <Plus className="w-4 h-4" />
-              New Order
+          <Link href="/dashboard/orders/new" className="w-full sm:w-auto">
+            <Button variant="default" size="sm" className="w-full sm:w-auto gap-1.5 whitespace-nowrap">
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Order</span>
             </Button>
           </Link>
         </div>
@@ -134,7 +138,7 @@ export default function OrdersPage() {
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted pointer-events-none" />
           <Input
             type="text"
             placeholder="Search by order # or customer..."
@@ -143,11 +147,12 @@ export default function OrdersPage() {
             className="pl-10"
           />
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-10 flex-1 sm:flex-none rounded-md border border-input bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-ring min-w-[160px]"
+            aria-label="Filter by status"
+            className="h-10 w-full sm:w-auto sm:min-w-[160px] rounded-xl border border-border bg-surface px-3 py-2 text-base sm:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           >
             {STATUS_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -157,25 +162,27 @@ export default function OrdersPage() {
           </select>
           <button
             onClick={() => setPriorityOnly(!priorityOnly)}
-            className={`h-10 px-4 rounded-md border text-sm font-medium flex items-center gap-2 transition-colors ${
+            aria-label="Filter high priority orders"
+            className={`h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] ${
               priorityOnly
-                ? "bg-warning text-text-primary border-warning/80"
-                : "bg-surface text-text-secondary border-input hover:border-warning/50"
+                ? "bg-warning text-text-primary border-warning/80 shadow-xs"
+                : "bg-surface text-text-secondary border-border hover:border-warning/50"
             }`}
           >
-            <Zap className="w-4 h-4" />
-            <span className="hidden xs:inline">Priority</span>
+            <Zap className="w-3.5 h-3.5" />
+            <span>Priority</span>
           </button>
           <button
             onClick={() => setHasBalanceOnly(!hasBalanceOnly)}
-            className={`h-10 px-4 rounded-md border text-sm font-medium flex items-center gap-2 transition-colors ${
+            aria-label="Filter unpaid orders"
+            className={`h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-[0.98] ${
               hasBalanceOnly
-                ? "bg-amber-100 text-amber-700 border-amber-200"
-                : "bg-surface text-text-secondary border-input hover:border-amber-200/50"
+                ? "bg-amber-100 text-amber-800 border-amber-200 dark:bg-warning-soft dark:text-warning dark:border-warning/30 shadow-xs"
+                : "bg-surface text-text-secondary border-border hover:border-warning/50"
             }`}
           >
-            <BadgeDollarSign className="w-4 h-4" />
-            <span className="hidden xs:inline">Unpaid</span>
+            <BadgeDollarSign className="w-3.5 h-3.5" />
+            <span>Unpaid</span>
           </button>
         </div>
       </div>
@@ -190,19 +197,19 @@ export default function OrdersPage() {
       )}
 
       {/* Desktop Table */}
-      <div className="hidden md:block rounded-lg border border-border overflow-hidden bg-surface shadow-sm">
+      <div className="hidden md:block rounded-2xl border border-border/90 overflow-x-auto bg-surface surface-bevel">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-border bg-surface-raised">
-              <th className="text-left px-6 py-3 font-semibold text-text-secondary text-xs uppercase tracking-wider">Order #</th>
-              <th className="text-left px-6 py-3 font-semibold text-text-secondary text-xs uppercase tracking-wider">Owner</th>
-              <th className="text-left px-6 py-3 font-semibold text-text-secondary text-xs uppercase tracking-wider">Customer</th>
-              <th className="text-left px-6 py-3 font-semibold text-text-secondary text-xs uppercase tracking-wider">Items</th>
-              <th className="text-left px-6 py-3 font-semibold text-text-secondary text-xs uppercase tracking-wider hidden lg:table-cell">Stage</th>
-              <th className="text-left px-6 py-3 font-semibold text-text-secondary text-xs uppercase tracking-wider">Status</th>
-              <th className="text-left px-6 py-3 font-semibold text-text-secondary text-xs uppercase tracking-wider hidden xl:table-cell">Delivery</th>
-              <th className="px-6 py-3 text-center font-semibold text-text-secondary text-xs uppercase tracking-wider">Priority</th>
-              <th className="px-4 py-3 text-right"></th>
+            <tr className="border-b border-border bg-surface-raised text-[11px] font-mono">
+              <th className="text-left px-3.5 py-3 font-semibold text-text-secondary uppercase tracking-wider">Order #</th>
+              <th className="text-left px-3 py-3 font-semibold text-text-secondary uppercase tracking-wider">Owner</th>
+              <th className="text-left px-3.5 py-3 font-semibold text-text-secondary uppercase tracking-wider">Customer</th>
+              <th className="text-left px-3 py-3 font-semibold text-text-secondary uppercase tracking-wider">Items</th>
+              <th className="text-left px-3 py-3 font-semibold text-text-secondary uppercase tracking-wider hidden lg:table-cell">Stage</th>
+              <th className="text-left px-3 py-3 font-semibold text-text-secondary uppercase tracking-wider">Status</th>
+              <th className="text-left px-3 py-3 font-semibold text-text-secondary uppercase tracking-wider hidden xl:table-cell">Delivery</th>
+              <th className="px-3 py-3 text-center font-semibold text-text-secondary uppercase tracking-wider">Priority</th>
+              <th className="px-3 py-3 text-right"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -215,8 +222,7 @@ export default function OrdersPage() {
               </>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-6 py-16 text-center">
-                  <p className="text-3xl mb-2">📋</p>
+                <td colSpan={9} className="px-6 py-16 text-center">
                   <p className="font-medium text-text-secondary">
                     {search || statusFilter !== "all" || priorityOnly
                       ? "No orders match the current filters."
@@ -230,44 +236,44 @@ export default function OrdersPage() {
                   key={order.id}
                   className="hover:bg-surface-raised transition-colors group"
                 >
-                  <td className="px-6 py-4">
+                  <td className="px-3.5 py-3.5 whitespace-nowrap">
                     <Link
                       href={`/dashboard/orders/${order.id}`}
                       className="flex items-center gap-2 w-full h-full"
                     >
-                      <span className="font-mono text-xs font-semibold text-primary bg-primary-soft px-2 py-1 rounded group-hover:bg-primary group-hover:text-white transition-colors">
+                      <span className="font-mono text-xs font-semibold text-primary bg-primary-soft px-2.5 py-1 rounded-lg group-hover:bg-primary group-hover:text-white transition-colors whitespace-nowrap">
                         {order.order_number}
                       </span>
                     </Link>
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-3 py-3.5">
                     <div 
-                      className="w-7 h-7 rounded-full bg-primary-soft text-primary flex items-center justify-center font-bold text-[10px] border border-primary/10 shadow-sm"
+                      className="w-7 h-7 rounded-lg bg-primary-soft text-primary flex items-center justify-center font-mono font-bold text-[10px] border border-primary/15 shadow-xs"
                       title={`Owner: ${order.owner?.full_name || "Unassigned"}`}
                     >
                       {order.owner?.full_name?.charAt(0) || "U"}
                     </div>
                   </td>
-                  <td className="px-6 py-4 font-medium text-text-primary">
+                  <td className="px-3.5 py-3.5 font-medium text-text-primary">
                     <Link href={`/dashboard/orders/${order.id}`} className="block w-full">
                       {order.customers?.name ?? "—"}
                     </Link>
                   </td>
-                  <td className="px-6 py-4">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-surface-raised text-text-secondary border border-border">
+                  <td className="px-3 py-3.5 whitespace-nowrap">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-surface-raised text-text-secondary border border-border whitespace-nowrap">
                       {order.order_items?.length 
-                        ? `${order.order_items.length} items` 
+                        ? `${order.order_items.length} ${order.order_items.length === 1 ? "item" : "items"}` 
                         : order.track ? `Track ${order.track}` : "—"}
                     </span>
                   </td>
-                  <td className="px-6 py-4 hidden lg:table-cell">
+                  <td className="px-3 py-3.5 hidden lg:table-cell whitespace-nowrap">
                     {order.track === null ? (
                       <div className="flex flex-wrap gap-1">
                         {order.order_items?.slice(0, 2).map((item) => (
                           <StageBadge key={item.id} stageKey={item.current_stage_key || 'draft'} />
                         ))}
                         {order.order_items && order.order_items.length > 2 && (
-                          <span className="text-[10px] text-text-muted">+{order.order_items.length - 2} more</span>
+                          <span className="text-[10px] font-mono text-text-muted">+{order.order_items.length - 2}</span>
                         )}
                       </div>
                     ) : order.current_stage_key ? (
@@ -276,10 +282,10 @@ export default function OrdersPage() {
                       <span className="text-text-muted text-xs">—</span>
                     )}
                   </td>
-                  <td className="px-6 py-4">
+                  <td className="px-3 py-3.5 whitespace-nowrap">
                     <StatusBadge status={order.status} />
                   </td>
-                  <td className="px-6 py-4 hidden xl:table-cell">
+                  <td className="px-3 py-3.5 hidden xl:table-cell whitespace-nowrap font-mono text-xs">
                     {order.delivery_date ? (
                       <div className="flex items-center gap-1.5 text-xs text-text-secondary">
                         <CalendarClock className="w-3.5 h-3.5 text-text-muted" />
@@ -291,16 +297,17 @@ export default function OrdersPage() {
                       <span className="text-text-muted text-xs">—</span>
                     )}
                   </td>
-                  <td className="px-6 py-4 text-center">
+                  <td className="px-3 py-3.5 text-center">
                     {order.priority && (
                       <Zap className="w-4 h-4 text-warning inline-block" fill="currentColor" />
                     )}
                   </td>
-                  <td className="px-4 py-4 text-right">
+                  <td className="px-3 py-3.5 text-right">
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-8 w-8 text-text-muted hover:text-danger hover:bg-danger/10"
+                      aria-label={`Delete order ${order.order_number}`}
+                      className="h-8 w-8 p-0 text-text-muted hover:text-danger hover:bg-danger-soft"
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -329,7 +336,6 @@ export default function OrdersPage() {
         ) : filtered.length === 0 ? (
           <Card className="border-dashed">
             <CardContent className="py-12 text-center">
-              <p className="text-3xl mb-2">📋</p>
               <p className="font-medium text-text-secondary">No orders found.</p>
             </CardContent>
           </Card>
@@ -344,12 +350,12 @@ export default function OrdersPage() {
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-2 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-primary bg-primary-soft px-2 py-1 rounded">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-xs font-semibold text-primary bg-primary-soft px-2 py-1 rounded-lg">
                           {order.order_number}
                         </span>
                         <div 
-                          className="w-5 h-5 rounded-full bg-primary-soft text-primary flex items-center justify-center font-bold text-[8px] border border-primary/10 shadow-sm"
+                          className="w-5 h-5 rounded-md bg-primary-soft text-primary flex items-center justify-center font-mono font-bold text-[9px] border border-primary/15 shadow-xs"
                           title={`Owner: ${order.owner?.full_name || "Unassigned"}`}
                         >
                           {order.owner?.full_name?.charAt(0) || "U"}
@@ -375,7 +381,8 @@ export default function OrdersPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 w-7 text-text-muted hover:text-danger hover:bg-danger/10 -mt-2 -mr-2"
+                        aria-label={`Delete order ${order.order_number}`}
+                        className="h-8 w-8 p-0 text-text-muted hover:text-danger hover:bg-danger-soft -mt-1 -mr-1"
                         onClick={(e) => {
                           e.preventDefault();
                           e.stopPropagation();
@@ -388,7 +395,7 @@ export default function OrdersPage() {
                       <StatusBadge status={order.status} />
                       <span className="text-[10px] text-text-muted font-mono">
                         {order.order_items?.length 
-                          ? `${order.order_items.length} items` 
+                          ? `${order.order_items.length} ${order.order_items.length === 1 ? "item" : "items"}` 
                           : order.track ? `Track ${order.track}` : "—"}
                       </span>
                     </div>

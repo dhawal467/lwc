@@ -30,6 +30,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { usePayroll, useSettlePayroll, WorkerPayrollRecord, Worker } from "@/hooks/useWorkers";
+import { TreasuryAccountSelect } from "@/components/treasury/TreasuryAccountSelect";
+import type { TreasuryCompanyTag } from "@/lib/treasury/types";
 import { WorkerAttendanceModal } from "@/components/workers/WorkerAttendanceModal";
 import { cn } from "@/lib/utils";
 import { triggerHaptic } from "@/lib/haptics";
@@ -78,6 +80,9 @@ export default function PayrollLedgerPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedWorkerForModal, setSelectedWorkerForModal] = useState<Worker | null>(null);
   const [showSettleConfirm, setShowSettleConfirm] = useState(false);
+  const [settleWalletId, setSettleWalletId] = useState("");
+  const [settleMedium, setSettleMedium] = useState<"cash" | "bank_upi">("cash");
+  const [settleCompany, setSettleCompany] = useState<TreasuryCompanyTag>("laxmi_wood_craft");
 
   const { data, isLoading, isError, refetch } = usePayroll(selectedMonth);
   const settleMutation = useSettlePayroll(selectedMonth);
@@ -95,6 +100,9 @@ export default function PayrollLedgerPage() {
     settleMutation.mutate(
       {
         settle_all: true,
+        wallet_node_id: settleWalletId || null,
+        medium: settleMedium,
+        company: settleCompany,
         records: data.workers.map((w) => ({
           worker_id: w.id,
           month: selectedMonth,
@@ -109,6 +117,9 @@ export default function PayrollLedgerPage() {
       {
         onSuccess: () => {
           setShowSettleConfirm(false);
+          setSettleWalletId("");
+          setSettleMedium("cash");
+          setSettleCompany("laxmi_wood_craft");
         },
       }
     );
@@ -239,10 +250,10 @@ export default function PayrollLedgerPage() {
           )}
 
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             onClick={() => window.print()}
-            className="gap-1.5 min-h-[44px] sm:min-h-[36px] rounded-xl text-text-secondary hover:text-text-primary hover:bg-surface-raised"
+            className="gap-1.5 min-h-[44px] sm:min-h-[36px] rounded-xl text-text-primary hover:bg-surface-raised"
             title="Print or export PDF ledger"
           >
             <Printer className="w-4 h-4" />
@@ -753,6 +764,23 @@ export default function PayrollLedgerPage() {
             <p>
               • <strong>Audit Integrity:</strong> Future edits to past attendance or advances will not mutate this month&apos;s settlement.
             </p>
+          </div>
+
+          <div className="px-6 py-2">
+            <TreasuryAccountSelect
+              id="payroll-wallet-select"
+              label="Deduct Net Payout From Treasury Account (Optional)"
+              emptyOptionLabel="Record Payroll Snapshot Only"
+              walletNodeId={settleWalletId}
+              onWalletChange={(id, inferredCompany) => {
+                setSettleWalletId(id);
+                if (inferredCompany) setSettleCompany(inferredCompany);
+              }}
+              medium={settleMedium}
+              onMediumChange={setSettleMedium}
+              company={settleCompany}
+              onCompanyChange={setSettleCompany}
+            />
           </div>
 
           <DialogFooter className="flex sm:flex-row gap-2 justify-end mt-4">

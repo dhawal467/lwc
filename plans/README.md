@@ -19,6 +19,7 @@
 | **008** | [DIR-02] Artisan Wage Settlement & Advance Reconciliation Ledger | P2 | M | LOW | 007 | **DONE** |
 | **009** | [DIR-03] Customer Dispatch WhatsApp Milestone Updates | P3 | S | LOW | 007 | **DONE** |
 | **010** | [DIR-04] Structured Material & Hardware Check Gate | P3 | S | LOW | 008, 009 | **DONE** |
+| **TR-01** | [Treasury Rollout](./treasury-MASTER_PLAN.md) — Dual-Entity Double-Entry Treasury, Khata, PDC/EMIs & Live LWC Bridges | P1 | XL | MED | 010 | **DONE** |
 
 ---
 

@@ -18,5 +18,5 @@ CREATE INDEX IF NOT EXISTS idx_order_stages_order_item_id ON public.order_stages
 CREATE INDEX IF NOT EXISTS idx_attendance_date ON public.attendance(date);
 CREATE INDEX IF NOT EXISTS idx_attendance_worker_date ON public.attendance(worker_id, date);
 
--- 5. Worker advances status and worker filtering
-CREATE INDEX IF NOT EXISTS idx_worker_advances_worker_status ON public.worker_advances(worker_id, status);
+-- 5. Worker advances date and worker filtering
+CREATE INDEX IF NOT EXISTS idx_worker_advances_worker_date ON public.worker_advances(worker_id, date);

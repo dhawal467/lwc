@@ -17,8 +17,8 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "FurnitureMFG — Workshop Management",
-  description: "Production ledger and order tracking for furniture manufacturing.",
+  title: "Laxmi Wood Craft — Workshop Management",
+  description: "Bespoke production ledger and workshop tracking for custom furniture manufacturing.",
 };
 
 export default function RootLayout({

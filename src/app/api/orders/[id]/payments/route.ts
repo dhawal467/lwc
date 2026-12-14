@@ -2,6 +2,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { logOrderEvent } from "@/lib/events";
+import { voidTreasuryTxGroup, bridgeOrderPaymentToTreasury } from "@/lib/treasury/bridge";
+import { isUuid } from "@/lib/treasury/validators";
 
 export const dynamic = "force-dynamic";
 
@@ -70,9 +72,19 @@ export async function POST(
 
   try {
     const body = await request.json();
-    const { amount, payment_type, payment_date, notes } = body;
+    const {
+      amount,
+      payment_type,
+      payment_date,
+      notes,
+      wallet_node_id,
+      medium,
+      company,
+      bill_type,
+    } = body;
 
-    if (!amount || amount <= 0) {
+    const numAmount = Number(amount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
       return NextResponse.json({ error: "Amount must be greater than 0" }, { status: 400 });
     }
 
@@ -80,20 +92,50 @@ export async function POST(
       return NextResponse.json({ error: "Invalid payment type" }, { status: 400 });
     }
 
+    const effectiveDate = payment_date || new Date().toISOString().split('T')[0];
+    let treasuryTxGroupId: string | null = null;
+
+    if (isUuid(wallet_node_id)) {
+      const { data: orderMeta } = await supabase
+        .from("orders")
+        .select("order_number, customer_id")
+        .eq("id", params.id)
+        .single();
+
+      if (orderMeta?.customer_id) {
+        treasuryTxGroupId = await bridgeOrderPaymentToTreasury({
+          supabase,
+          userId: user.id,
+          orderNumber: orderMeta.order_number || params.id.slice(0, 8),
+          customerId: orderMeta.customer_id,
+          amount: numAmount,
+          paymentType: payment_type,
+          paymentDate: effectiveDate,
+          walletNodeId: wallet_node_id,
+          medium: medium === "bank_upi" || medium === "cheque" ? medium : "cash",
+          company: company === "laxmi_industries" ? "laxmi_industries" : "laxmi_wood_craft",
+          billType: bill_type === "pakka_billed" ? "pakka_billed" : "kaccha_cash",
+          notes: notes || null,
+        });
+      }
+    }
+
     const { data: newPayment, error: insertError } = await supabase
       .from("payment_ledger")
       .insert([{
         order_id: params.id,
-        amount,
+        amount: numAmount,
         payment_type,
-        payment_date: payment_date || new Date().toISOString().split('T')[0],
+        payment_date: effectiveDate,
         notes: notes || null,
-        recorded_by: user.id
+        recorded_by: user.id,
+        treasury_tx_group_id: treasuryTxGroupId,
       }])
       .select()
       .single();
 
     if (insertError) {
+      await voidTreasuryTxGroup(supabase, treasuryTxGroupId).catch(() => {});
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
 
