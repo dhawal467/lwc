@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
+import { pickCreateOrderFields } from "@/lib/security/orders";
 
 export const dynamic = "force-dynamic";
 
@@ -45,27 +47,20 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const supabase = createClient();
+  const auth = await requireTreasuryAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase, user, role } = auth;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const body = (await request.json()) as Record<string, unknown>;
+  const sanitized = pickCreateOrderFields(body, role === "admin");
+  if (!sanitized.ok) {
+    return NextResponse.json({ error: sanitized.error }, { status: 400 });
   }
-
-  const body = await request.json();
-
-  // Defensive: strip order_number if accidentally passed — DB function handles it
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { order_number: _omitted, ...payload } = body;
 
   const { data, error } = await supabase
     .from("orders")
     .insert({
-      ...payload,
-      status: payload.status ?? "confirmed",
+      ...sanitized.value,
       created_by: user.id,
       owner_id: user.id,
     })

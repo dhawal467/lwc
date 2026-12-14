@@ -42,12 +42,10 @@ export async function POST(
   }
 
   if (order.status !== "confirmed") {
-    // Only 'confirmed' orders can be pushed to production
-    // This assumes state 0 is 'confirmed' as per Sprint 2
-    // If it's already 'in_production', skip.
-    if (order.status === "in_production") {
-        return NextResponse.json({ error: "Order is already in production" }, { status: 400 });
-    }
+    return NextResponse.json(
+      { error: `Order cannot be confirmed in status: ${order.status}` },
+      { status: 400 }
+    );
   }
 
   // 3. Determine stages based on track
@@ -69,23 +67,38 @@ export async function POST(
   }));
 
   try {
-    // 5. Insert stages (using service role to bypass restrictive RLS)
-    const { error: insertError } = await serviceSupabase
-      .from("order_stages")
-      .insert(orderStagesPayload);
-
-    if (insertError) throw insertError;
-
-    // 6. Update order row
-    const { error: updateError } = await serviceSupabase
+    // 5. Atomically claim confirmed -> in_production before inserting stages
+    const { data: claimedOrder, error: updateError } = await serviceSupabase
       .from("orders")
       .update({
         status: "in_production",
         current_stage_key: stages[0],
       })
-      .eq("id", orderId);
+      .eq("id", orderId)
+      .eq("status", "confirmed")
+      .select("id")
+      .maybeSingle();
 
     if (updateError) throw updateError;
+    if (!claimedOrder) {
+      return NextResponse.json(
+        { error: "Order was already confirmed by another session" },
+        { status: 409 }
+      );
+    }
+
+    // 6. Insert stages (using service role to bypass restrictive RLS)
+    const { error: insertError } = await serviceSupabase
+      .from("order_stages")
+      .insert(orderStagesPayload);
+
+    if (insertError) {
+      await serviceSupabase
+        .from("orders")
+        .update({ status: "confirmed", current_stage_key: null })
+        .eq("id", orderId);
+      throw insertError;
+    }
 
     return NextResponse.json({ 
         message: "Order confirmed and pushed to production",

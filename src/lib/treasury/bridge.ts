@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import crypto from "node:crypto";
+import { createServiceRoleClient } from "@/lib/supabase/service";
 import type {
   TreasuryBillingType,
   TreasuryCompanyTag,
@@ -115,11 +116,13 @@ export async function bridgeOrderPaymentToTreasury({
  * Voids linked double-entry treasury rows when an LWC payment_ledger row is deleted.
  */
 export async function voidTreasuryTxGroup(
-  supabase: any,
-  txGroupId: string | null | undefined
+  _supabase: any,
+  txGroupId: string | null | undefined,
+  actorId?: string
 ): Promise<void> {
   if (!txGroupId) return;
-  const { error } = await supabase
+  const serviceSupabase = createServiceRoleClient(actorId);
+  const { error } = await serviceSupabase
     .from("fm_ledger_entries")
     .update({ is_voided: true })
     .eq("tx_group_id", txGroupId);

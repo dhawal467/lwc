@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
-import { isUuid, validateCreateEntryPayload } from "@/lib/treasury/validators";
+import {
+  isUuid,
+  isValidLedgerTransition,
+  validateCreateEntryPayload,
+} from "@/lib/treasury/validators";
 
 export const dynamic = "force-dynamic";
 
@@ -122,6 +126,34 @@ export async function POST(request: Request) {
     if (v.medium === "non_monetary") {
       return NextResponse.json(
         { error: "Direct ledger transfers require cash or bank_upi medium" },
+        { status: 400 }
+      );
+    }
+
+    const { data: nodes, error: nodesErr } = await supabase
+      .from("fm_nodes")
+      .select("id, type")
+      .in("id", [v.from_node_id, v.to_node_id])
+      .eq("is_active", true);
+
+    if (nodesErr || !nodes || nodes.length !== 2) {
+      return NextResponse.json(
+        { error: "Active source and destination accounts are required" },
+        { status: 400 }
+      );
+    }
+
+    const fromNode = nodes.find((n) => n.id === v.from_node_id);
+    const toNode = nodes.find((n) => n.id === v.to_node_id);
+    if (
+      !fromNode ||
+      !toNode ||
+      !isValidLedgerTransition(v.ui_action, fromNode.type, toNode.type)
+    ) {
+      return NextResponse.json(
+        {
+          error: `Account type mismatch for ${v.ui_action}: cannot post from ${fromNode?.type} to ${toNode?.type}`,
+        },
         { status: 400 }
       );
     }

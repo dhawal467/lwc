@@ -61,8 +61,13 @@ export async function DELETE(
       .remove([storagePath]);
 
     if (storageError) {
-      console.error("Storage deletion error:", storageError);
-      // We continue to delete from DB even if storage deletion fails (e.g. file already gone)
+      const msg = storageError.message || "Storage deletion failed";
+      if (!/not found/i.test(msg)) {
+        return NextResponse.json(
+          { error: `Failed to remove file from storage: ${msg}` },
+          { status: 500 }
+        );
+      }
     }
 
     // 5. Delete from DB

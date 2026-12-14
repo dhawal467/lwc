@@ -92,17 +92,45 @@ export async function POST(
       return NextResponse.json({ error: "Invalid payment type" }, { status: 400 });
     }
 
+    const { data: orderMeta, error: orderErr } = await supabase
+      .from("orders")
+      .select("order_number, customer_id, status, deleted_at")
+      .eq("id", params.id)
+      .single();
+
+    if (orderErr || !orderMeta || orderMeta.deleted_at) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+
+    if (orderMeta.status === "cancelled") {
+      return NextResponse.json(
+        { error: "Cannot record payment on a cancelled order" },
+        { status: 400 }
+      );
+    }
+
     const effectiveDate = payment_date || new Date().toISOString().split('T')[0];
     let treasuryTxGroupId: string | null = null;
 
     if (isUuid(wallet_node_id)) {
-      const { data: orderMeta } = await supabase
-        .from("orders")
-        .select("order_number, customer_id")
-        .eq("id", params.id)
-        .single();
+      const { data: walletNode } = await supabase
+        .from("fm_nodes")
+        .select("id, type")
+        .eq("id", wallet_node_id)
+        .eq("is_active", true)
+        .maybeSingle();
 
-      if (orderMeta?.customer_id) {
+      if (
+        !walletNode ||
+        !["person_wallet", "office_safe", "company_bank"].includes(walletNode.type)
+      ) {
+        return NextResponse.json(
+          { error: "Invalid receiving Treasury wallet or bank account" },
+          { status: 400 }
+        );
+      }
+
+      if (orderMeta.customer_id) {
         treasuryTxGroupId = await bridgeOrderPaymentToTreasury({
           supabase,
           userId: user.id,

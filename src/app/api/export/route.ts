@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { csvCell } from '@/lib/security/csv';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,30 +76,30 @@ export async function GET(request: Request) {
 
       if (includeOrder) {
         parts.push(
-          row.order_number || '',
-          row.status || '',
-          row.priority ? 'Yes' : 'No',
-          row.delivery_date ? new Date(row.delivery_date).toLocaleDateString() : ''
+          csvCell(row.order_number || ''),
+          csvCell(row.status || ''),
+          csvCell(row.priority ? 'Yes' : 'No'),
+          csvCell(row.delivery_date ? new Date(row.delivery_date).toLocaleDateString() : '')
         );
       }
 
       if (includeCustomer) {
         parts.push(
-          customer?.name ? `"${customer.name}"` : 'Unknown',
-          customer?.phone ? `"${customer.phone}"` : ''
+          csvCell(customer?.name || 'Unknown'),
+          csvCell(customer?.phone || '')
         );
       }
 
       if (includeFinance) {
         parts.push(
-          String(row.quoted_amount || 0),
-          String(row.total_paid || 0),
-          String(row.balance_due || 0)
+          csvCell(row.quoted_amount || 0),
+          csvCell(row.total_paid || 0),
+          csvCell(row.balance_due || 0)
         );
       }
 
       if (includeProduction) {
-        parts.push(row.current_stage_key || 'N/A');
+        parts.push(csvCell(row.current_stage_key || 'N/A'));
       }
 
       return parts.join(',');
@@ -147,26 +148,26 @@ export async function GET(request: Request) {
 
       if (includeOrder) {
         parts.push(
-          order.order_number,
-          new Date(order.created_at).toLocaleDateString(),
-          order.status || '',
-          order.priority ? 'Yes' : 'No'
+          csvCell(order.order_number),
+          csvCell(new Date(order.created_at).toLocaleDateString()),
+          csvCell(order.status || ''),
+          csvCell(order.priority ? 'Yes' : 'No')
         );
       }
 
       if (includeCustomer) {
         parts.push(
-          customer?.name ? `"${customer.name}"` : 'Unknown',
-          customer?.phone ? `"${customer.phone}"` : ''
+          csvCell(customer?.name || 'Unknown'),
+          csvCell(customer?.phone || '')
         );
       }
 
       if (includeFinance) {
-        parts.push(String(order.quoted_amount || 0));
+        parts.push(csvCell(order.quoted_amount || 0));
       }
 
       if (includeProduction) {
-        parts.push(order.current_stage_key || 'N/A');
+        parts.push(csvCell(order.current_stage_key || 'N/A'));
       }
 
       return parts.join(',');

@@ -1,23 +1,19 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { advanceOrderItemStage } from "@/lib/fsm/engine";
+import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
 
 export async function POST(
-  request: Request,
+  _request: Request,
   { params }: { params: { itemId: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireTreasuryAuth(false);
+  if (!auth.ok) return auth.response;
 
   try {
-    await advanceOrderItemStage(params.itemId, user.id);
+    await advanceOrderItemStage(params.itemId, auth.user.id);
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to advance item stage";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

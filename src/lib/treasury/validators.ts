@@ -1,9 +1,58 @@
 import type {
   TreasuryBillingType,
   TreasuryCompanyTag,
+  TreasuryNodeType,
   TreasuryPaymentMedium,
   TreasuryUiAction,
 } from "./types";
+
+const WALLET_NODE_TYPES: TreasuryNodeType[] = [
+  "person_wallet",
+  "office_safe",
+  "company_bank",
+];
+
+const LEDGER_TRANSITION_MATRIX: Partial<
+  Record<
+    TreasuryUiAction,
+    { from: TreasuryNodeType[]; to: TreasuryNodeType[] }
+  >
+> = {
+  money_in: {
+    from: ["client"],
+    to: WALLET_NODE_TYPES,
+  },
+  spot_expense: {
+    from: WALLET_NODE_TYPES,
+    to: ["expense_category", "vendor", "karigar"],
+  },
+  party_payment: {
+    from: WALLET_NODE_TYPES,
+    to: ["vendor", "karigar", "client"],
+  },
+  wallet_transfer: {
+    from: WALLET_NODE_TYPES,
+    to: WALLET_NODE_TYPES,
+  },
+  personal_draw: {
+    from: WALLET_NODE_TYPES,
+    to: ["personal_draw"],
+  },
+  inter_company: {
+    from: ["company_bank"],
+    to: ["company_bank"],
+  },
+};
+
+export function isValidLedgerTransition(
+  uiAction: TreasuryUiAction,
+  fromType: TreasuryNodeType,
+  toType: TreasuryNodeType
+): boolean {
+  const rule = LEDGER_TRANSITION_MATRIX[uiAction];
+  if (!rule) return false;
+  return rule.from.includes(fromType) && rule.to.includes(toType);
+}
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

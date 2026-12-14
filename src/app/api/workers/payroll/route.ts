@@ -2,7 +2,6 @@
 import { NextResponse } from "next/server";
 import { calculatePayroll, getMonthDateRange } from "@/lib/payroll";
 import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
-import { bridgeWorkerDisbursementToTreasury, voidTreasuryTxGroup } from "@/lib/treasury/bridge";
 import { isUuid } from "@/lib/treasury/validators";
 
 export const dynamic = "force-dynamic";
@@ -81,144 +80,127 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await requireTreasuryAuth(false);
   if (!auth.ok) return auth.response;
-  const { supabase, user } = auth;
+  const { supabase } = auth;
 
   try {
     const body = await request.json();
-    const nowIso = new Date().toISOString();
-
-    if (body.settle_all && Array.isArray(body.records)) {
-      const workerIds = body.records.map((r: any) => r.worker_id).filter(Boolean);
-      const { data: existingSettlements } = await supabase
-        .from("payroll_settlements")
-        .select("treasury_tx_group_id")
-        .eq("month", body.month)
-        .in("worker_id", workerIds);
-
-      const priorGroupIds = Array.from(
-        new Set(
-          (existingSettlements ?? [])
-            .map((s) => s.treasury_tx_group_id)
-            .filter((id): id is string => Boolean(id))
-        )
-      );
-
-      const totalPayout = body.records.reduce(
-        (sum: number, r: any) => sum + Math.max(0, Number(r.net_paid) || 0),
-        0
-      );
-
-      let treasuryTxGroupId: string | null = null;
-      if (isUuid(body.wallet_node_id) && totalPayout > 0) {
-        treasuryTxGroupId = await bridgeWorkerDisbursementToTreasury({
-          supabase,
-          userId: user.id,
-          workerName: `${body.month} · ${body.records.length} artisans`,
-          kind: "payroll",
-          entryDate: nowIso.split("T")[0],
-          amount: totalPayout,
-          walletNodeId: body.wallet_node_id,
-          medium: body.medium === "bank_upi" || body.medium === "cheque" ? body.medium : "cash",
-          company: body.company === "laxmi_industries" ? "laxmi_industries" : "laxmi_wood_craft",
-          notes: body.notes || null,
-        });
-      }
-
-      const recordsToUpsert = body.records.map((r: any) => ({
-        worker_id: r.worker_id,
-        month: body.month,
-        shifts_count: r.shifts_count,
-        daily_rate: r.daily_rate,
-        gross_wage: r.gross_wage,
-        advances_deducted: r.advances_deducted,
-        net_paid: r.net_paid,
-        carryover_balance: r.carryover_balance || 0,
-        settled_by: user.id,
-        settled_at: nowIso,
-        notes: r.notes || null,
-        treasury_tx_group_id: treasuryTxGroupId,
-      }));
-
-      const { data, error } = await supabase
-        .from("payroll_settlements")
-        .upsert(recordsToUpsert, { onConflict: "worker_id,month" })
-        .select("id");
-
-      if (error) {
-        await voidTreasuryTxGroup(supabase, treasuryTxGroupId).catch(() => {});
-        return NextResponse.json({ error: error.message }, { status: 500 });
-      }
-
-      await Promise.all(priorGroupIds.map((gid) => voidTreasuryTxGroup(supabase, gid).catch(() => {})));
-      return NextResponse.json({ success: true, count: data?.length || recordsToUpsert.length });
-    }
-
-    if (!body.worker_id || !body.month) {
+    const monthStr = typeof body.month === "string" ? body.month.trim() : "";
+    if (!/^\d{4}-\d{2}$/.test(monthStr)) {
       return NextResponse.json(
-        { error: "worker_id and month are required" },
+        { error: "Valid YYYY-MM payroll month is required" },
         { status: 400 }
       );
     }
 
-    const { data: priorSettlement } = await supabase
-      .from("payroll_settlements")
-      .select("treasury_tx_group_id")
-      .eq("worker_id", body.worker_id)
-      .eq("month", body.month)
-      .maybeSingle();
+    const { startDate, endDate } = getMonthDateRange(monthStr);
+    const requestedRecords =
+      body.settle_all && Array.isArray(body.records)
+        ? body.records
+        : body.worker_id
+        ? [{ worker_id: body.worker_id, notes: body.notes }]
+        : [];
 
-    let singleTxGroupId: string | null = null;
-    if (isUuid(body.wallet_node_id) && Number(body.net_paid) > 0) {
-      const { data: workerRow } = await supabase
-        .from("workers")
-        .select("name")
-        .eq("id", body.worker_id)
-        .single();
-      singleTxGroupId = await bridgeWorkerDisbursementToTreasury({
-        supabase,
-        userId: user.id,
-        workerName: workerRow?.name || body.worker_id,
-        kind: "payroll",
-        entryDate: nowIso.split("T")[0],
-        amount: Number(body.net_paid),
-        walletNodeId: body.wallet_node_id,
-        medium: body.medium === "bank_upi" || body.medium === "cheque" ? body.medium : "cash",
-        company: body.company === "laxmi_industries" ? "laxmi_industries" : "laxmi_wood_craft",
-        notes: body.notes || null,
-      });
+    if (requestedRecords.length === 0) {
+      return NextResponse.json(
+        { error: "worker_id or records array is required" },
+        { status: 400 }
+      );
     }
 
-    const recordToUpsert = {
-      worker_id: body.worker_id,
-      month: body.month,
-      shifts_count: body.shifts_count,
-      daily_rate: body.daily_rate,
-      gross_wage: body.gross_wage,
-      advances_deducted: body.advances_deducted,
-      net_paid: body.net_paid,
-      carryover_balance: body.carryover_balance || 0,
-      settled_by: user.id,
-      settled_at: nowIso,
-      notes: body.notes || null,
-      treasury_tx_group_id: singleTxGroupId,
-    };
+    const workerIds = requestedRecords
+      .map((r: any) => r.worker_id)
+      .filter((id: unknown): id is string => isUuid(id));
 
-    const { data, error } = await supabase
-      .from("payroll_settlements")
-      .upsert([recordToUpsert], { onConflict: "worker_id,month" })
-      .select("id")
-      .single();
-
-    if (error) {
-      await voidTreasuryTxGroup(supabase, singleTxGroupId).catch(() => {});
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    if (workerIds.length === 0) {
+      return NextResponse.json(
+        { error: "Valid worker UUIDs are required" },
+        { status: 400 }
+      );
     }
 
-    if (priorSettlement?.treasury_tx_group_id) {
-      await voidTreasuryTxGroup(supabase, priorSettlement.treasury_tx_group_id).catch(() => {});
+    // Recompute authoritative wage & advance deductions server-side (zero client trust)
+    const [workersRes, attendanceRes, advancesRes] = await Promise.all([
+      supabase.from("workers").select("*").in("id", workerIds),
+      supabase
+        .from("attendance")
+        .select("worker_id, shifts_worked, status, date")
+        .in("worker_id", workerIds)
+        .gte("date", startDate)
+        .lte("date", endDate),
+      supabase
+        .from("worker_advances")
+        .select("worker_id, amount, date")
+        .in("worker_id", workerIds)
+        .gte("date", startDate)
+        .lte("date", endDate),
+    ]);
+
+    if (workersRes.error) {
+      return NextResponse.json({ error: workersRes.error.message }, { status: 500 });
+    }
+    if (attendanceRes.error) {
+      return NextResponse.json({ error: attendanceRes.error.message }, { status: 500 });
+    }
+    if (advancesRes.error) {
+      return NextResponse.json({ error: advancesRes.error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, settlement: data });
+    const serverPayroll = calculatePayroll(
+      workersRes.data ?? [],
+      attendanceRes.data ?? [],
+      advancesRes.data ?? [],
+      monthStr,
+      []
+    );
+
+    const notesByWorker = new Map<string, string | null>(
+      requestedRecords.map((r: any) => [
+        String(r.worker_id),
+        typeof r.notes === "string" ? r.notes.trim() || null : null,
+      ])
+    );
+
+    const authoritativeRecords = serverPayroll.workers.map((w) => ({
+      worker_id: w.id,
+      shifts_count: w.shifts,
+      daily_rate: w.dailyRate,
+      gross_wage: w.gross,
+      advances_deducted: w.advances,
+      net_paid: w.netPayable,
+      carryover_balance: w.carryover,
+      notes: notesByWorker.get(w.id) ?? null,
+    }));
+
+    const walletNodeId = isUuid(body.wallet_node_id) ? body.wallet_node_id : null;
+    const medium = body.medium === "bank_upi" || body.medium === "cheque" ? body.medium : "cash";
+    const company = body.company === "laxmi_industries" ? "laxmi_industries" : "laxmi_wood_craft";
+    const label =
+      authoritativeRecords.length > 1
+        ? `Monthly Payroll (${monthStr} · ${authoritativeRecords.length} artisans)`
+        : `Monthly Payroll (${serverPayroll.workers[0]?.name || monthStr})`;
+
+    const { data: txGroupId, error: rpcError } = await supabase.rpc(
+      "fm_rpc_settle_payroll_atomic",
+      {
+        p_month: monthStr,
+        p_records: authoritativeRecords,
+        p_wallet_node_id: walletNodeId,
+        p_medium: medium,
+        p_company: company,
+        p_notes: typeof body.notes === "string" ? body.notes.trim() || null : null,
+        p_label: label,
+      }
+    );
+
+    if (rpcError) {
+      return NextResponse.json({ error: rpcError.message }, { status: 400 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      count: authoritativeRecords.length,
+      treasury_tx_group_id: txGroupId ?? null,
+    });
   } catch (err: any) {
     return NextResponse.json(
       { error: err.message || "Failed to settle payroll" },

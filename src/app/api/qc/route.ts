@@ -52,7 +52,7 @@ export async function POST(req: Request) {
     // Fetch order stage
     const { data: orderStage, error: stageError } = await serviceSupabase
       .from("order_stages")
-      .select("id, order_id, order_item_id")
+      .select("id, order_id, order_item_id, stage_key, status")
       .eq("id", order_stage_id)
       .single();
 
@@ -60,11 +60,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Order stage not found" }, { status: 404 });
     }
 
-    // Invariant check: if order item exists, verify it is not blocked
+    if (orderStage.stage_key !== "qc_check" || orderStage.status !== "in_progress") {
+      return NextResponse.json(
+        { error: "QC checks can only be recorded on an active qc_check stage" },
+        { status: 400 }
+      );
+    }
+
+    // Invariant check: parent item or order must be active and not blocked/on_hold
     if (orderStage.order_item_id) {
       const { data: item, error: itemError } = await serviceSupabase
         .from("order_items")
-        .select("id, blocked")
+        .select("id, blocked, status")
         .eq("id", orderStage.order_item_id)
         .single();
 
@@ -72,9 +79,22 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Order item not found" }, { status: 404 });
       }
 
-      if (item.blocked) {
+      if (item.blocked || item.status !== "in_production") {
         return NextResponse.json(
-          { error: "Item is blocked. Cannot perform QC." },
+          { error: "Item must be active and unblocked to perform QC." },
+          { status: 400 }
+        );
+      }
+    } else {
+      const { data: parentOrder } = await serviceSupabase
+        .from("orders")
+        .select("status")
+        .eq("id", orderStage.order_id)
+        .single();
+
+      if (!parentOrder || parentOrder.status !== "in_production") {
+        return NextResponse.json(
+          { error: "Order must be in_production to perform QC." },
           { status: 400 }
         );
       }

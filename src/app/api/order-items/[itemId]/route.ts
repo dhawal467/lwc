@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { recalculateOrderStatus } from "@/lib/fsm/engine";
+import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -9,14 +9,28 @@ export async function PATCH(
   request: Request,
   { params }: { params: { itemId: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireTreasuryAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
 
   try {
+    const { data: existingItem, error: fetchErr } = await supabase
+      .from("order_items")
+      .select("id, status, deleted_at")
+      .eq("id", params.itemId)
+      .single();
+
+    if (fetchErr || !existingItem || existingItem.deleted_at) {
+      return NextResponse.json({ error: "Item not found" }, { status: 404 });
+    }
+
+    if (["dispatched", "completed", "cancelled"].includes(existingItem.status)) {
+      return NextResponse.json(
+        { error: `Cannot edit item in ${existingItem.status} status` },
+        { status: 400 }
+      );
+    }
+
     const body = await request.json();
     const { name, description, unit_price, photo_url, quantity } = body;
 
@@ -32,7 +46,20 @@ export async function PATCH(
     const updateData: any = {};
     if (name !== undefined) updateData.name = name;
     if (description !== undefined) updateData.description = description;
-    if (unit_price !== undefined) updateData.unit_price = unit_price;
+    if (unit_price !== undefined) {
+      if (unit_price !== null) {
+        const numPrice = Number(unit_price);
+        if (!Number.isFinite(numPrice) || numPrice < 0) {
+          return NextResponse.json(
+            { error: "unit_price must be a non-negative number" },
+            { status: 400 }
+          );
+        }
+        updateData.unit_price = numPrice;
+      } else {
+        updateData.unit_price = null;
+      }
+    }
     if (photo_url !== undefined) updateData.photo_url = photo_url;
     if (quantity !== undefined) updateData.quantity = quantity;
 
@@ -57,12 +84,9 @@ export async function DELETE(
   request: Request,
   { params }: { params: { itemId: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireTreasuryAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase, user } = auth;
 
   // 1. Fetch the item to check status
   const { data: item, error: fetchError } = await supabase

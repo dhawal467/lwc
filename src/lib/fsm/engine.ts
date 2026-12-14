@@ -23,21 +23,28 @@ export async function advanceStage(orderId: string, actorId?: string) {
   }
 
   const stageKey = currentStage.stage_key as StageKey;
+  const allowedStatus = stageKey === 'dispatch' ? ['in_production', 'dispatched'] : ['in_production'];
+  if (!allowedStatus.includes(order.status)) {
+    throw new Error(`Order must be in_production to advance. Current status: ${order.status}`);
+  }
 
   // 2. Guard: Sanding check
   if (STAGE_CONFIG[stageKey]?.requiresSanding && !currentStage.sanding_complete) {
     throw new Error("Sanding must be marked complete");
   }
 
-  // 3. Guard: QC check
+  // 3. Guard: QC check (must belong to current active attempt)
   if (stageKey === 'qc_check') {
-    const { data: qcChecks, error: qcError } = await supabase
+    let qcQuery = supabase
       .from("qc_checks")
       .select("*")
       .eq("order_stage_id", currentStage.id)
-      .eq("passed", true)
-      .limit(1);
-    
+      .eq("passed", true);
+    if (currentStage.started_at) {
+      qcQuery = qcQuery.gte("checked_at", currentStage.started_at);
+    }
+    const { data: qcChecks, error: qcError } = await qcQuery.limit(1);
+
     if (qcError || !qcChecks || qcChecks.length === 0) {
       throw new Error("QC must be passed first");
     }
@@ -117,9 +124,22 @@ export async function sendBackToStage(orderId: string, targetStageKey: string, a
     throw new Error(`Order not found: ${orderError?.message || ''}`);
   }
 
+  if (order.status !== 'in_production') {
+    throw new Error(`Order must be in_production to send back. Current status: ${order.status}`);
+  }
+
   const currentStage = order.order_stages.find((s: any) => s.status === 'in_progress');
   if (!currentStage) {
     throw new Error("No active stage found for order");
+  }
+
+  // Find target stage row and validate strictly backward transition
+  const targetStage = order.order_stages.find((s: any) => s.stage_key === targetStageKey);
+  if (!targetStage) {
+    throw new Error(`Target stage ${targetStageKey} not found for this order`);
+  }
+  if (targetStage.sequence_position >= currentStage.sequence_position) {
+    throw new Error("Cannot send back: target stage must be an earlier stage than current stage");
   }
 
   // 2. Transition current to failed
@@ -130,12 +150,6 @@ export async function sendBackToStage(orderId: string, targetStageKey: string, a
   
   if (failError) {
     throw new Error(`Failed to mark current stage as failed: ${failError.message}`);
-  }
-
-  // 3. Find target stage row
-  const targetStage = order.order_stages.find((s: any) => s.stage_key === targetStageKey);
-  if (!targetStage) {
-    throw new Error(`Target stage ${targetStageKey} not found for this order`);
   }
 
   // 4. Update target stage row
@@ -221,11 +235,36 @@ export async function confirmOrderItem(itemId: string, actorId?: string) {
     .eq("id", itemId)
     .single();
 
-  if (itemError || !item) {
+  if (itemError || !item || item.deleted_at) {
     throw new Error(`Item not found: ${itemError?.message || ''}`);
   }
 
+  if (item.status !== 'confirmed') {
+    throw new Error(`Item must be in confirmed status to start production. Current status: ${item.status}`);
+  }
+
   const stages = item.track === 'A' ? TRACK_A_STAGES : TRACK_B_STAGES;
+  const firstStage = stages[0];
+
+  // Atomically claim confirmed -> in_production before inserting stages to prevent duplicate stages
+  const { data: claimedItem, error: itemUpdateError } = await supabase
+    .from("order_items")
+    .update({
+      status: 'in_production',
+      current_stage_key: firstStage,
+    })
+    .eq("id", itemId)
+    .eq("status", "confirmed")
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
+
+  if (itemUpdateError) {
+    throw new Error(`Failed to update item state: ${itemUpdateError.message}`);
+  }
+  if (!claimedItem) {
+    throw new Error("Item was already confirmed or is no longer in confirmed status");
+  }
 
   const stageInserts = stages.map((stageKey, index) => ({
     order_id: item.order_id,
@@ -242,21 +281,11 @@ export async function confirmOrderItem(itemId: string, actorId?: string) {
     .insert(stageInserts);
 
   if (stagesError) {
+    await supabase
+      .from("order_items")
+      .update({ status: 'confirmed', current_stage_key: null })
+      .eq("id", itemId);
     throw new Error(`Failed to create stages: ${stagesError.message}`);
-  }
-
-  const firstStage = stages[0];
-
-  const { error: itemUpdateError } = await supabase
-    .from("order_items")
-    .update({ 
-      status: 'in_production', 
-      current_stage_key: firstStage 
-    })
-    .eq("id", itemId);
-
-  if (itemUpdateError) {
-    throw new Error(`Failed to update item state: ${itemUpdateError.message}`);
   }
 
   await recalculateOrderStatus(item.order_id, actorId);
@@ -290,21 +319,28 @@ export async function advanceOrderItemStage(itemId: string, actorId?: string) {
   }
 
   const stageKey = currentStage.stage_key as StageKey;
+  const allowedItemStatus = stageKey === 'dispatch' ? ['in_production', 'dispatched'] : ['in_production'];
+  if (!allowedItemStatus.includes(item.status)) {
+    throw new Error(`Item must be in_production to advance. Current status: ${item.status}`);
+  }
 
   // 2. Guard: Sanding check
   if (STAGE_CONFIG[stageKey]?.requiresSanding && !currentStage.sanding_complete) {
     throw new Error("Sanding must be marked complete");
   }
 
-  // 3. Guard: QC check
+  // 3. Guard: QC check (must belong to current active attempt)
   if (stageKey === 'qc_check') {
-    const { data: qcChecks, error: qcError } = await supabase
+    let qcQuery = supabase
       .from("qc_checks")
       .select("*")
       .eq("order_stage_id", currentStage.id)
-      .eq("passed", true)
-      .limit(1);
-    
+      .eq("passed", true);
+    if (currentStage.started_at) {
+      qcQuery = qcQuery.gte("checked_at", currentStage.started_at);
+    }
+    const { data: qcChecks, error: qcError } = await qcQuery.limit(1);
+
     if (qcError || !qcChecks || qcChecks.length === 0) {
       throw new Error("QC must be passed first");
     }
