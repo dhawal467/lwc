@@ -1,47 +1,25 @@
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { data, error } = await supabase
+  const { data, error } = await auth.supabase
     .from("production_stage_config")
-    .select("*")
+    .select("id, track, stage_key, expected_hours, created_at, updated_at")
     .order("track", { ascending: true })
     .order("created_at", { ascending: true });
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
+  if (error) return internalErrorResponse("Production Timing GET", error);
   return NextResponse.json(data);
 }
 
 export async function PUT(request: Request) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Check admin role
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== 'admin') {
-    return NextResponse.json({ error: "Forbidden: Admin only" }, { status: 403 });
-  }
+  const auth = await requireWorkshopAuth(true);
+  if (!auth.ok) return auth.response;
 
   try {
     const { configs } = await request.json();
@@ -50,24 +28,22 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Configs must be an array" }, { status: 400 });
     }
 
-    // Perform updates sequentially or with Promise.all
     const results = await Promise.all(
-      configs.map(async (c: { id: string, expected_hours: number }) => {
-        const { data, error } = await supabase
+      configs.map(async (c: { id: string; expected_hours: number }) => {
+        const { data, error } = await auth.supabase
           .from("production_stage_config")
           .update({ expected_hours: c.expected_hours, updated_at: new Date().toISOString() })
           .eq("id", c.id)
-          .select()
+          .select("id, track, stage_key, expected_hours, created_at, updated_at")
           .single();
-        
+
         if (error) throw error;
         return data;
       })
     );
 
     return NextResponse.json(results);
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch (err) {
+    return internalErrorResponse("Production Timing PUT", err);
   }
 }

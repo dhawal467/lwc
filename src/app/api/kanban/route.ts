@@ -1,60 +1,52 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const supabase = createClient();
+    const auth = await requireWorkshopAuth(false);
+    if (!auth.ok) return auth.response;
+    const { supabase } = auth;
 
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // Phase 1: Fetch orders with a global track (legacy orders)
-    const { data: phase1Orders, error: phase1Error } = await supabase
-      .from("orders")
-      .select(`
-        *,
-        customers ( name ),
-        owner:users!owner_id ( full_name ),
-        order_stages ( * ),
-        design_files ( file_url, uploaded_at )
-      `)
-      .not("track", "is", null)
-      .in("status", ["in_production", "on_hold", "dispatched"])
-      .is("deleted_at", null);
-
-    if (phase1Error) {
-      console.error("[Kanban API] Error fetching Phase 1 orders:", phase1Error);
-      return NextResponse.json({ error: phase1Error.message }, { status: 500 });
-    }
-
-    // Phase 2: Fetch order_items that are in active production
-    const { data: phase2Items, error: phase2Error } = await supabase
-      .from("order_items")
-      .select(`
-        *,
-        order_stages ( *, qc_checks ( photo_url, passed ) ),
-        orders (
-          id,
-          order_number,
-          customer_id,
-          priority,
-          delivery_date,
-          owner:users!owner_id ( full_name ),
+    const [
+      { data: phase1Orders, error: phase1Error },
+      { data: phase2Items, error: phase2Error },
+    ] = await Promise.all([
+      supabase
+        .from("orders")
+        .select(`
+          id, order_number, track, status, priority, delivery_date, current_stage_key, created_at,
           customers ( name ),
+          owner:users!owner_id ( full_name ),
+          order_stages ( id, stage_key, status, started_at, sanding_complete, notes, photo_url ),
           design_files ( file_url, uploaded_at )
-        )
-      `)
-      .in("status", ["in_production", "on_hold"])
-      .is("deleted_at", null);
+        `)
+        .not("track", "is", null)
+        .in("status", ["in_production", "on_hold", "dispatched"])
+        .is("deleted_at", null),
+      supabase
+        .from("order_items")
+        .select(`
+          id, order_id, name, track, status, blocked, blocked_reason, blocked_note, blocked_at, photo_url, current_stage_key, quantity, created_at,
+          order_stages ( id, stage_key, status, started_at, sanding_complete, notes, photo_url, qc_checks ( photo_url, passed ) ),
+          orders (
+            id,
+            order_number,
+            customer_id,
+            priority,
+            delivery_date,
+            owner:users!owner_id ( full_name ),
+            customers ( name ),
+            design_files ( file_url, uploaded_at )
+          )
+        `)
+        .in("status", ["in_production", "on_hold", "dispatched"])
+        .is("deleted_at", null),
+    ]);
 
-    if (phase2Error) {
-      console.error("[Kanban API] Error fetching Phase 2 items:", phase2Error);
-      return NextResponse.json({ error: phase2Error.message }, { status: 500 });
-    }
+    if (phase1Error) return internalErrorResponse("Kanban Phase 1", phase1Error);
+    if (phase2Error) return internalErrorResponse("Kanban Phase 2", phase2Error);
 
     // Group all cards by their current active stage_key
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -70,6 +62,7 @@ export async function GET() {
       // Fallback: if no in_progress stage row exists, synthesise one from orders.current_stage_key
       if (!currentStage && order.current_stage_key) {
         currentStage = {
+          id: `fallback-${order.id}`,
           stage_key: order.current_stage_key,
           status: "in_progress",
           started_at: order.created_at,
@@ -113,6 +106,7 @@ export async function GET() {
       // Fallback: synthesise stage from item.current_stage_key if no FSM row exists
       if (!currentStage && item.current_stage_key) {
         currentStage = {
+          id: `fallback-${item.id}`,
           stage_key: item.current_stage_key,
           status: "in_progress",
           started_at: item.created_at,

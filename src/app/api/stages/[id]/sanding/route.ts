@@ -1,28 +1,15 @@
-import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    // 1. Auth check
-    const supabase = createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // 2. Role check — admin or manager only
-    const { data: profile } = await supabase
-      .from("users")
-      .select("role")
-      .eq("id", user.id)
-      .single();
-    if (profile?.role !== "admin" && profile?.role !== "manager") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireWorkshopAuth(false);
+    if (!auth.ok) return auth.response;
+    const { user } = auth;
 
     const { id } = params;
     const { sanding_complete } = await request.json();
@@ -76,8 +63,7 @@ export async function PATCH(
       .maybeSingle();
 
     if (error) {
-      console.error("[Sanding API] Supabase error:", error);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return internalErrorResponse("Sanding API", error);
     }
     if (!data) {
       return NextResponse.json(
@@ -88,10 +74,6 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, stage: data });
   } catch (error) {
-    console.error("[Sanding API] Internal error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return internalErrorResponse("Sanding API", error);
   }
 }

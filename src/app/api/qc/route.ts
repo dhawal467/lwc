@@ -1,34 +1,23 @@
 export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
+import { isSafeStorageOrHttpsUrl } from "@/lib/security/uploads";
 import {
   advanceStage,
   advanceOrderItemStage,
   demoteOrderItemStage,
   sendBackOrderItemToStage,
+  sendBackToStage,
 } from "@/lib/fsm/engine";
 import { logOrderEvent } from "@/lib/events";
 
 export async function POST(req: Request) {
   try {
-    // 1. Auth check
-    const supabase = createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    // 2. Role check — admin or manager only
-    const { data: profile } = await supabase
-      .from("users")
-      .select("role")
-      .eq("id", user.id)
-      .single();
-    if (profile?.role !== "admin" && profile?.role !== "manager") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireWorkshopAuth(false);
+    if (!auth.ok) return auth.response;
+    const { user } = auth;
 
     const {
       order_stage_id,
@@ -46,13 +35,23 @@ export async function POST(req: Request) {
       );
     }
 
+    if (
+      typeof photo_url !== "string" ||
+      !isSafeStorageOrHttpsUrl(photo_url, process.env.NODE_ENV !== "production")
+    ) {
+      return NextResponse.json(
+        { error: "Invalid photo_url scheme" },
+        { status: 400 }
+      );
+    }
+
     // 3. Use service role for writes (qc_checks has no INSERT RLS for authenticated users)
     const serviceSupabase = createServiceRoleClient(user.id);
 
     // Fetch order stage
     const { data: orderStage, error: stageError } = await serviceSupabase
       .from("order_stages")
-      .select("id, order_id, order_item_id, stage_key, status")
+      .select("id, order_id, order_item_id, stage_key, status, sequence_position")
       .eq("id", order_stage_id)
       .single();
 
@@ -112,8 +111,7 @@ export async function POST(req: Request) {
       });
 
     if (insertError) {
-      console.error("QC Insert Error:", insertError);
-      return NextResponse.json({ error: insertError.message }, { status: 500 });
+      return internalErrorResponse("QC Insert Error", insertError);
     }
 
     if (passed === true) {
@@ -136,6 +134,7 @@ export async function POST(req: Request) {
         /* ignore event logging errors */
       }
     } else {
+      let returnedToStage: string | null = remediation_stage || null;
       if (orderStage.order_item_id) {
         if (remediation_stage) {
           await sendBackOrderItemToStage(
@@ -147,14 +146,21 @@ export async function POST(req: Request) {
           await demoteOrderItemStage(orderStage.order_item_id, user.id);
         }
       } else {
-        const { error: stageUpdateError } = await serviceSupabase
-          .from("order_stages")
-          .update({ status: "failed", completed_at: new Date().toISOString() })
-          .eq("id", order_stage_id);
-
-        if (stageUpdateError) {
-          throw new Error(`Failed to update stage status: ${stageUpdateError.message}`);
+        if (!returnedToStage) {
+          const { data: prevStage } = await serviceSupabase
+            .from("order_stages")
+            .select("stage_key")
+            .eq("order_id", orderStage.order_id)
+            .is("order_item_id", null)
+            .lt("sequence_position", orderStage.sequence_position ?? 99)
+            .order("sequence_position", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          returnedToStage = prevStage?.stage_key || "carpentry";
         }
+        const targetStage = returnedToStage ?? "carpentry";
+        returnedToStage = targetStage;
+        await sendBackToStage(orderStage.order_id, targetStage, user.id);
       }
 
       // Fire qc_result event — non-blocking
@@ -167,6 +173,7 @@ export async function POST(req: Request) {
           payload: {
             passed: false,
             notes: failure_notes || null,
+            returned_to_stage: returnedToStage || undefined,
             remediation_stage: remediation_stage || "demoted",
           },
         });

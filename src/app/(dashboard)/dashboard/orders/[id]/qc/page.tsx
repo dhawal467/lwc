@@ -1,25 +1,37 @@
 import React from "react";
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 import { createClient } from "@/lib/supabase/server";
 import { notFound, redirect } from "next/navigation";
 import { QcChecklistForm } from "@/components/qc/QcChecklistForm";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
+interface QcStageRow {
+  id: string;
+  order_item_id: string | null;
+  status: string;
+  stage_key: string;
+}
+
 export default async function QcPage({
   params,
+  searchParams,
 }: {
   params: { id: string };
+  searchParams?: { stageId?: string; itemId?: string };
 }) {
   const { id } = params;
   const supabase = createClient();
 
   const { data: order, error } = await supabase
     .from("orders")
-    .select(`
-      *,
-      order_stages ( * )
-    `)
+    .select(
+      `
+      id,
+      order_number,
+      order_stages ( id, order_item_id, status, stage_key )
+    `
+    )
     .eq("id", id)
     .single();
 
@@ -28,11 +40,23 @@ export default async function QcPage({
     notFound();
   }
 
-  const currentStage = (order.order_stages as { id: string; status: string; stage_key: string }[])?.find(
-    (s) => s.status === "in_progress"
+  const activeQcStages = ((order.order_stages as QcStageRow[] | null) ?? []).filter(
+    (s) => s.stage_key === "qc_check" && s.status === "in_progress"
   );
 
-  if (!currentStage || currentStage.stage_key !== "qc_check") {
+  const requestedStageId = searchParams?.stageId;
+  const requestedItemId = searchParams?.itemId;
+
+  const currentStage =
+    (requestedStageId
+      ? activeQcStages.find((s) => s.id === requestedStageId)
+      : undefined) ||
+    (requestedItemId
+      ? activeQcStages.find((s) => s.order_item_id === requestedItemId)
+      : undefined) ||
+    activeQcStages[0];
+
+  if (!currentStage) {
     redirect(`/dashboard/orders/${id}`);
   }
 
@@ -46,7 +70,7 @@ export default async function QcPage({
           QC Gate: Order #{order.order_number}
         </h1>
       </div>
-      
+
       <QcChecklistForm orderId={order.id} orderStageId={currentStage.id} />
     </div>
   );

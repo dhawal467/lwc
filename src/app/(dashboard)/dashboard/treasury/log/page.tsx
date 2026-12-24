@@ -3,7 +3,9 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, AlertTriangle, Loader2 } from "lucide-react";
+import { ArrowLeft, AlertTriangle, Loader2, Camera, X } from "lucide-react";
+import { uploadPrivateReceipt } from "@/lib/upload";
+import { validateImageFile } from "@/lib/security/uploads";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,6 +24,7 @@ import {
   useTreasuryParties,
 } from "@/hooks/useTreasury";
 import { formatINR } from "@/lib/treasury/calculations";
+import { getTodayIST } from "@/lib/date";
 import type {
   TreasuryBillingType,
   TreasuryCompanyTag,
@@ -61,7 +64,9 @@ export default function TreasuryFastLogPage() {
   const [company, setCompany] = useState<TreasuryCompanyTag>("laxmi_wood_craft");
   const [billType, setBillType] = useState<TreasuryBillingType>("kaccha_cash");
   const [description, setDescription] = useState("");
-  const [entryDate, setEntryDate] = useState(new Date().toISOString().split("T")[0]);
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptUploading, setReceiptUploading] = useState(false);
+  const [entryDate, setEntryDate] = useState(getTodayIST());
   const [duplicateWarning, setDuplicateWarning] = useState<{
     logged_by_name: string;
     created_at: string;
@@ -138,6 +143,22 @@ export default function TreasuryFastLogPage() {
       return;
     }
 
+    let uploadedReceiptRef: string | null = null;
+    if (receiptFile) {
+      setReceiptUploading(true);
+      try {
+        const cleanName = receiptFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const objectPath = `${entryDate}/${Date.now()}_${cleanName}`;
+        uploadedReceiptRef = await uploadPrivateReceipt(receiptFile, objectPath);
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Failed to upload receipt photo");
+        setReceiptUploading(false);
+        return;
+      } finally {
+        setReceiptUploading(false);
+      }
+    }
+
     logMutation.mutate(
       {
         ui_action: tab,
@@ -150,6 +171,7 @@ export default function TreasuryFastLogPage() {
         company,
         bill_type: billType,
         description: description.trim() || null,
+        receipt_url: uploadedReceiptRef,
         on_behalf_of_node_id: behalfWalletId || null,
         entry_date: entryDate,
       },
@@ -158,6 +180,7 @@ export default function TreasuryFastLogPage() {
           setAmount("");
           setKasarAmount("");
           setDescription("");
+          setReceiptFile(null);
           setPartyId("");
           setTargetWalletId("");
           setDuplicateWarning(null);
@@ -551,16 +574,61 @@ export default function TreasuryFastLogPage() {
               />
             </div>
 
+            {/* Optional Private Bill Receipt Photo */}
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-text-secondary">
+                Attach Bill Receipt (Optional · Private proof for approvals)
+              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-dashed border-border hover:border-primary/60 bg-surface-raised/60 text-xs font-semibold text-text-primary cursor-pointer transition-colors">
+                  <Camera className="w-4 h-4 text-primary shrink-0" />
+                  <span>{receiptFile ? "Replace Bill Photo" : "Upload Bill Photo (<= 5 MB)"}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const check = validateImageFile(f);
+                      if (!check.ok) {
+                        toast.error(check.error);
+                        e.target.value = "";
+                        return;
+                      }
+                      setReceiptFile(f);
+                    }}
+                  />
+                </label>
+
+                {receiptFile && (
+                  <div className="flex items-center gap-2 px-3 min-h-[44px] max-w-full rounded-xl border border-border bg-surface-raised text-xs">
+                    <span className="font-mono text-text-primary truncate max-w-[190px] sm:max-w-[260px]">
+                      {receiptFile.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setReceiptFile(null)}
+                      aria-label="Remove receipt photo"
+                      className="w-8 h-8 flex items-center justify-center rounded-lg text-text-muted hover:text-danger hover:bg-danger-soft transition-colors shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+
             <Button
               type="submit"
               size="lg"
-              disabled={logMutation.isPending || checkingDup}
+              disabled={logMutation.isPending || checkingDup || receiptUploading}
               className="w-full gap-2"
             >
-              {(logMutation.isPending || checkingDup) && (
+              {(logMutation.isPending || checkingDup || receiptUploading) && (
                 <Loader2 className="w-4 h-4 animate-spin" />
               )}
-              <span>Post Entry to Ledger</span>
+              <span>{receiptUploading ? "Uploading Bill Proof..." : "Post Entry to Ledger"}</span>
             </Button>
           </form>
         </CardContent>

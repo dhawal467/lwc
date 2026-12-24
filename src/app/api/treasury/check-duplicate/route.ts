@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
 import { isUuid } from "@/lib/treasury/validators";
+import { getTodayIST } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ is_duplicate: false });
     }
 
-    const today = new Date().toISOString().split("T")[0];
+    const today = getTodayIST();
 
     const { data, error } = await auth.supabase
       .from("fm_ledger_entries")

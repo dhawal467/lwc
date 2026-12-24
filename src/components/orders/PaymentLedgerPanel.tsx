@@ -6,7 +6,7 @@ import { AddPaymentModal } from "./AddPaymentModal";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Receipt, History, AlertCircle } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatINR as formatCurrency } from "@/lib/utils";
 
 interface PaymentLedgerPanelProps {
   orderId: string;
@@ -55,13 +55,6 @@ export function PaymentLedgerPanel({ orderId, isAdmin }: PaymentLedgerPanelProps
     if (balance_due === 0) return "text-success";
     return "text-text-primary";
   };
-
-  const formatCurrency = (amount: number) =>
-    new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    }).format(amount);
 
   const formatDate = (dateStr: string) =>
     new Date(dateStr).toLocaleDateString("en-IN", {

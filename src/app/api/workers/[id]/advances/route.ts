@@ -1,8 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { bridgeWorkerDisbursementToTreasury, voidTreasuryTxGroup } from "@/lib/treasury/bridge";
 import { isUuid } from "@/lib/treasury/validators";
+import { getMonthRangeIST, getTodayIST } from "@/lib/date";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -10,33 +10,24 @@ export async function GET(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
   const { searchParams } = new URL(request.url);
   const month = searchParams.get("month"); // YYYY-MM
 
-  let query = supabase
+  let query = auth.supabase
     .from("worker_advances")
-    .select("*")
+    .select("id, worker_id, date, amount, notes, recorded_by, treasury_tx_group_id, created_at")
     .eq("worker_id", params.id);
 
   if (month) {
-    const startDate = `${month}-01`;
-    const [year, m] = month.split('-').map(Number);
-    const endDate = new Date(year, m, 0).toISOString().split('T')[0];
+    const { startDate, endDate } = getMonthRangeIST(month);
     query = query.gte("date", startDate).lte("date", endDate);
   }
 
   const { data, error } = await query.order("date", { ascending: false });
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return internalErrorResponse("Worker Advances GET", error);
 
   return NextResponse.json(data);
 }
@@ -45,23 +36,9 @@ export async function POST(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Role check
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "admin" && profile?.role !== "manager") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase, user } = auth;
 
   try {
     const { date, amount, notes, wallet_node_id, medium, company } = await request.json();
@@ -71,7 +48,7 @@ export async function POST(
       return NextResponse.json({ error: "Amount must be greater than 0" }, { status: 400 });
     }
 
-    const effectiveDate = date || new Date().toISOString().split('T')[0];
+    const effectiveDate = date || getTodayIST();
     let treasuryTxGroupId: string | null = null;
 
     if (isUuid(wallet_node_id)) {
@@ -97,24 +74,27 @@ export async function POST(
 
     const { data, error } = await supabase
       .from("worker_advances")
-      .insert([{
-        worker_id: params.id,
-        date: effectiveDate,
-        amount: numAmount,
-        notes,
-        recorded_by: user.id,
-        treasury_tx_group_id: treasuryTxGroupId,
-      }])
+      .insert([
+        {
+          worker_id: params.id,
+          date: effectiveDate,
+          amount: numAmount,
+          notes,
+          recorded_by: user.id,
+          treasury_tx_group_id: treasuryTxGroupId,
+        },
+      ])
       .select()
       .single();
 
     if (error) {
-      await voidTreasuryTxGroup(supabase, treasuryTxGroupId).catch(() => {});
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      await voidTreasuryTxGroup(supabase, treasuryTxGroupId, user.id).catch(() => {});
+      return internalErrorResponse("Worker Advances POST", error);
     }
 
     return NextResponse.json(data, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to record advance";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @next/next/no-img-element */
 
 import React, { useState, useEffect } from "react";
@@ -37,14 +36,21 @@ import { useOrder } from "@/hooks/useOrders";
 import { buildCustomerWhatsAppUrl } from "@/lib/notifications/templates";
 import { parseMaterialsChecklist } from "@/lib/materials";
 import { StatusBadge } from "@/components/shared/Badges";
+import type { DesignFile, Order, OrderItem, OrderStage, QcCheck } from "../../../types";
+
+interface OrderDetail extends Order {
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  order_items?: Array<OrderItem & { order_stages: OrderStage[] }>;
+}
 
 interface OrderDetailViewProps {
-  order: any;
+  order: OrderDetail;
   isAdmin: boolean;
 }
 
 export function OrderDetailView({ order: initialOrder, isAdmin }: OrderDetailViewProps) {
-  const { data: order = initialOrder } = useOrder(initialOrder.id, initialOrder);
+  const { data: order = initialOrder } = useOrder<OrderDetail>(initialOrder.id, initialOrder);
   const searchParams = useSearchParams();
   const targetItemId = searchParams.get("item");
   const action = searchParams.get("action");
@@ -52,7 +58,7 @@ export function OrderDetailView({ order: initialOrder, isAdmin }: OrderDetailVie
   const [addItemOpen, setAddItemOpen] = useState(() => searchParams.get("add_item") === "true");
   const [editOrderOpen, setEditOrderOpen] = useState(false);
   const [materialModalOpen, setMaterialModalOpen] = useState(false);
-  const [allUsers, setAllUsers] = useState<any[]>([]);
+  const [allUsers, setAllUsers] = useState<Array<{ id: string; full_name: string | null }>>([]);
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -95,7 +101,7 @@ export function OrderDetailView({ order: initialOrder, isAdmin }: OrderDetailVie
   };
 
   const isPhase2Order = order.track === null;
-  const currentStage = order.order_stages?.find((s: any) => s.status === "in_progress");
+  const currentStage = order.order_stages?.find((s: OrderStage) => s.status === "in_progress");
 
   const handleDeleteFile = async (fileId: string) => {
     if (!window.confirm("Are you sure you want to delete this design file?")) return;
@@ -112,9 +118,9 @@ export function OrderDetailView({ order: initialOrder, isAdmin }: OrderDetailVie
 
       queryClient.invalidateQueries({ queryKey: ["order", order.id] });
       router.refresh();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("File deletion failed:", err);
-      alert(err.message);
+      alert(err instanceof Error ? err.message : "Failed to delete file");
     }
   };
 
@@ -187,7 +193,7 @@ export function OrderDetailView({ order: initialOrder, isAdmin }: OrderDetailVie
                     <option value="" disabled className="text-black bg-white">
                       Select Owner
                     </option>
-                    {allUsers.map((u: any) => (
+                    {allUsers.map((u) => (
                       <option key={u.id} value={u.id} className="text-black bg-white">
                         {u.full_name}
                       </option>
@@ -362,14 +368,14 @@ export function OrderDetailView({ order: initialOrder, isAdmin }: OrderDetailVie
           </h3>
           {order.design_files && order.design_files.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {order.design_files.map((file: any) => (
+              {order.design_files.map((file: DesignFile) => (
                 <div
                   key={file.id}
                   className="relative group rounded-xl overflow-hidden border border-border aspect-square"
                 >
                   <img
                     src={file.file_url}
-                    alt={file.file_name}
+                    alt={file.file_name || "Design file"}
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity gap-2">
@@ -405,30 +411,30 @@ export function OrderDetailView({ order: initialOrder, isAdmin }: OrderDetailVie
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             {(() => {
-              const phase1Proofs =
+              const phase1Proofs: QcCheck[] =
                 order.order_stages
-                  ?.flatMap((s: any) => s.qc_checks || [])
-                  .filter((qc: any) => qc.photo_url) || [];
-              const phase2Proofs =
+                  ?.flatMap((s: OrderStage) => s.qc_checks || [])
+                  .filter((qc: QcCheck) => Boolean(qc.photo_url)) || [];
+              const phase2Proofs: QcCheck[] =
                 order.order_items
-                  ?.flatMap((i: any) => i.order_stages?.flatMap((s: any) => s.qc_checks || []) || [])
-                  .filter((qc: any) => qc.photo_url) || [];
+                  ?.flatMap((i) => i.order_stages?.flatMap((s: OrderStage) => s.qc_checks || []) || [])
+                  .filter((qc: QcCheck) => Boolean(qc.photo_url)) || [];
               const allProofs = [...phase1Proofs, ...phase2Proofs];
 
               return allProofs.length > 0 ? (
-                allProofs.map((qc: any) => (
+                allProofs.map((qc: QcCheck) => (
                   <div
                     key={qc.id}
                     className="relative group rounded-xl overflow-hidden border border-success/40 aspect-square"
                   >
                     <img
-                      src={qc.photo_url}
+                      src={qc.photo_url || ""}
                       alt="QC Proof"
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                       <a
-                        href={qc.photo_url}
+                        href={qc.photo_url || undefined}
                         target="_blank"
                         rel="noreferrer"
                         className="text-xs font-semibold text-white bg-success px-3 py-1.5 rounded-lg"
@@ -496,7 +502,7 @@ export function OrderDetailView({ order: initialOrder, isAdmin }: OrderDetailVie
             )}
 
             {order.order_items && order.order_items.length > 0 ? (
-              order.order_items.map((item: any) => {
+              order.order_items.map((item) => {
                 const isTarget = item.id === targetItemId;
                 return (
                   <div
@@ -566,7 +572,7 @@ export function OrderDetailView({ order: initialOrder, isAdmin }: OrderDetailVie
           onOpenChange={setMaterialModalOpen}
           orderId={order.id}
           rawChecklist={order.materials_checklist}
-          orderItems={order.order_items?.map((item: any) => ({ id: item.id, name: item.name })) || []}
+          orderItems={order.order_items?.map((item) => ({ id: item.id, name: item.name })) || []}
           canEdit={true}
         />
       </div>
@@ -623,7 +629,7 @@ export function OrderDetailView({ order: initialOrder, isAdmin }: OrderDetailVie
         onOpenChange={setMaterialModalOpen}
         orderId={order.id}
         rawChecklist={order.materials_checklist}
-        orderItems={order.order_items?.map((item: any) => ({ id: item.id, name: item.name })) || []}
+        orderItems={order.order_items?.map((item) => ({ id: item.id, name: item.name })) || []}
         canEdit={true}
       />
     </div>

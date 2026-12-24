@@ -1,47 +1,68 @@
-import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { NextResponse } from "next/server";
+import { requireWorkshopAuth } from "@/lib/auth/api-auth";
+import { getTodayIST } from "@/lib/date";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
 
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const today = getTodayIST();
+
+  const [
+    { count: activeOrders },
+    { count: overdueOrders },
+    { data: onHoldOrdersRows },
+    { data: heldOrBlockedItems },
+    { data: financialRows },
+  ] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .not("status", "in", "(completed,cancelled)")
+      .is("deleted_at", null),
+    supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .lt("delivery_date", today)
+      .not("status", "in", "(completed,dispatched,cancelled)")
+      .is("deleted_at", null),
+    supabase
+      .from("orders")
+      .select("id")
+      .eq("status", "on_hold")
+      .is("deleted_at", null),
+    supabase
+      .from("order_items")
+      .select("order_id")
+      .or("status.eq.on_hold,blocked.eq.true")
+      .is("deleted_at", null),
+    supabase
+      .from("order_financials")
+      .select("balance_due")
+      .neq("status", "cancelled")
+      .is("deleted_at", null),
+  ]);
+
+  const holdOrderIds = new Set<string>();
+  for (const row of onHoldOrdersRows ?? []) {
+    if (row.id) holdOrderIds.add(row.id);
+  }
+  for (const item of heldOrBlockedItems ?? []) {
+    if (item.order_id) holdOrderIds.add(item.order_id);
   }
 
-  // Active Orders: status != 'completed' and status != 'cancelled' and deleted_at is null
-  const { count: activeOrders } = await supabase
-    .from('orders')
-    .select('*', { count: 'exact', head: true })
-    .neq('status', 'completed')
-    .neq('status', 'cancelled')
-    .is('deleted_at', null);
-
-  // Overdue Orders: delivery_date < now() and status != 'completed'
-  const today = new Date().toISOString();
-  const { count: overdueOrders } = await supabase
-    .from('orders')
-    .select('*', { count: 'exact', head: true })
-    .lt('delivery_date', today)
-    .neq('status', 'completed')
-    .is('deleted_at', null);
-
-  // Total Outstanding: Sum of quoted_amount where status != 'completed'
-  const { data: outstandingData } = await supabase
-    .from('orders')
-    .select('quoted_amount')
-    .neq('status', 'completed')
-    .is('deleted_at', null);
-
-  const totalOutstanding = outstandingData
-    ? outstandingData.reduce((sum, order) => sum + (Number(order.quoted_amount) || 0), 0)
-    : 0;
+  const totalOutstanding = (financialRows ?? []).reduce((sum, row) => {
+    const due = Number(row.balance_due) || 0;
+    return sum + (due > 0 ? due : 0);
+  }, 0);
 
   return NextResponse.json({
     activeOrders: activeOrders || 0,
     overdueOrders: overdueOrders || 0,
-    totalOutstanding
+    onHoldOrders: holdOrderIds.size,
+    totalOutstanding: Math.round(totalOutstanding * 100) / 100,
   });
 }

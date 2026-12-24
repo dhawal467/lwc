@@ -119,6 +119,19 @@ export interface SeedOpeningBalancePayload {
   }>;
 }
 
+export interface TreasuryAlertsCountResponse {
+  pendingApprovalCount: number;
+  shortfallCount: number;
+}
+
+export function useTreasuryAlertsCount() {
+  return useQuery<TreasuryAlertsCountResponse>({
+    queryKey: ["treasury", "alerts-count"],
+    queryFn: () => fetchJson<TreasuryAlertsCountResponse>("/api/treasury/alerts-count"),
+    staleTime: 60 * 1000,
+  });
+}
+
 export function useTreasuryOverview() {
   return useQuery<TreasuryOverviewResponse>({
     queryKey: ["treasury", "overview"],

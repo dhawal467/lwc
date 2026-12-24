@@ -1,18 +1,14 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 20;
 
 export async function GET(request: Request) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
 
   try {
     const { searchParams } = new URL(request.url);
@@ -49,8 +45,7 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.json({ data: orders, count });
-  } catch (error: any) {
-    console.error("Error fetching completed orders:", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+  } catch (error) {
+    return internalErrorResponse("Completed Orders GET", error);
   }
 }

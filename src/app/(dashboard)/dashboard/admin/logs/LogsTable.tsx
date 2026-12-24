@@ -66,7 +66,7 @@ function describeLog(log: AuditLogEntry): string {
       if (oldStatus !== newStatus && newStage) {
         const stageLabel = STAGE_LABELS[newStage] ?? newStage;
         const statusLabel =
-          newStatus === "completed"
+          newStatus === "completed" || newStatus === "complete"
             ? "completed"
             : newStatus === "in_progress"
             ? "started"

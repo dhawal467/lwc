@@ -1,34 +1,19 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { demoteOrderItemStage } from "@/lib/fsm/engine";
+import { requireWorkshopAuth } from "@/lib/auth/api-auth";
 
 export async function POST(
-  request: Request,
+  _request: Request,
   { params }: { params: { itemId: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Role check
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "admin" && profile?.role !== "manager") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
   try {
-    await demoteOrderItemStage(params.itemId, user.id);
+    await demoteOrderItemStage(params.itemId, auth.user.id);
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to demote order item";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

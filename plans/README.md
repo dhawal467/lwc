@@ -20,6 +20,7 @@
 | **009** | [DIR-03] Customer Dispatch WhatsApp Milestone Updates | P3 | S | LOW | 007 | **DONE** |
 | **010** | [DIR-04] Structured Material & Hardware Check Gate | P3 | S | LOW | 008, 009 | **DONE** |
 | **TR-01** | [Treasury Rollout](./treasury-MASTER_PLAN.md) — Dual-Entity Double-Entry Treasury, Khata, PDC/EMIs & Live LWC Bridges | P1 | XL | MED | 010 | **DONE** |
+| **PH-01** | [Platform Hardening & Upgrade Master Plan](./platform-hardening-MASTER_PLAN.md) — All 17 `/improve` Findings + Direction Upgrades | P1 | XL | MED | TR-01 | **DONE** |
 
 ---
 

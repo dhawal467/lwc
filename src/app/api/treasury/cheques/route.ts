@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
 import { isUuid } from "@/lib/treasury/validators";
+import { getTodayIST } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
         issue_date:
           typeof body.issue_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.issue_date)
             ? body.issue_date
-            : new Date().toISOString().split("T")[0],
+            : getTodayIST(),
         amount,
         company,
         company_bank_node_id: body.company_bank_node_id,

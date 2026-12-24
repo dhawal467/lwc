@@ -1,28 +1,13 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export async function DELETE(
-  request: Request,
+  _request: Request,
   { params }: { params: { id: string; fileId: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // 1. Role Check
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (!profile || (profile.role !== "admin" && profile.role !== "manager")) {
-    return NextResponse.json({ error: "Forbidden: Admins and Managers only" }, { status: 403 });
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
 
   try {
     // 2. Fetch the design file record to verify it belongs to the order and get the storage path
@@ -77,11 +62,11 @@ export async function DELETE(
       .eq("id", params.fileId);
 
     if (dbError) {
-      return NextResponse.json({ error: dbError.message }, { status: 500 });
+      return internalErrorResponse("Design File DELETE", dbError);
     }
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Internal Server Error" }, { status: 500 });
+  } catch (err) {
+    return internalErrorResponse("Design File DELETE", err);
   }
 }

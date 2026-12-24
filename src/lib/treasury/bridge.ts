@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import crypto from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import type {
   TreasuryBillingType,
@@ -8,7 +8,7 @@ import type {
 } from "./types";
 
 interface BridgeClientParams {
-  supabase: any;
+  supabase: SupabaseClient;
   userId: string;
   orderNumber: string;
   customerId: string;
@@ -116,7 +116,7 @@ export async function bridgeOrderPaymentToTreasury({
  * Voids linked double-entry treasury rows when an LWC payment_ledger row is deleted.
  */
 export async function voidTreasuryTxGroup(
-  _supabase: any,
+  _supabase: SupabaseClient,
   txGroupId: string | null | undefined,
   actorId?: string
 ): Promise<void> {
@@ -133,7 +133,7 @@ export async function voidTreasuryTxGroup(
 }
 
 interface BridgeWorkerParams {
-  supabase: any;
+  supabase: SupabaseClient;
   userId: string;
   workerName: string;
   kind: "advance" | "payroll";

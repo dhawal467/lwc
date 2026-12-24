@@ -1,64 +1,59 @@
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
+import { getTodayIST } from "@/lib/date";
 import { startOfWeek, endOfWeek, addWeeks, format, isWithinInterval, parseISO } from "date-fns";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const today = new Date();
-  const todayStr = format(today, "yyyy-MM-dd");
+  const todayStr = getTodayIST();
+  const today = parseISO(todayStr);
   const startDate = startOfWeek(today, { weekStartsOn: 1 }); // Monday
   const endDate = endOfWeek(addWeeks(startDate, 7), { weekStartsOn: 1 });
 
-  // Query 1: Upcoming 8 weeks
-  const { data: orders, error } = await supabase
-    .from("orders")
-    .select(`
-      id,
-      order_number,
-      delivery_date,
-      status,
-      customers ( name ),
-      owner:users!owner_id ( full_name ),
-      order_items ( id )
-    `)
-    .is("deleted_at", null)
-    .not("status", "in", "(completed,dispatched,cancelled)")
-    .gte("delivery_date", format(startDate, "yyyy-MM-dd"))
-    .lte("delivery_date", format(endDate, "yyyy-MM-dd"))
-    .order("delivery_date", { ascending: true });
+  const [
+    { data: orders, error },
+    { data: backlogRaw, error: backlogError },
+  ] = await Promise.all([
+    supabase
+      .from("orders")
+      .select(`
+        id,
+        order_number,
+        delivery_date,
+        status,
+        customers ( name ),
+        owner:users!owner_id ( full_name ),
+        order_items ( id )
+      `)
+      .is("deleted_at", null)
+      .not("status", "in", "(completed,dispatched,cancelled)")
+      .gte("delivery_date", format(startDate, "yyyy-MM-dd"))
+      .lte("delivery_date", format(endDate, "yyyy-MM-dd"))
+      .order("delivery_date", { ascending: true }),
+    supabase
+      .from("orders")
+      .select(`
+        id,
+        order_number,
+        delivery_date,
+        status,
+        customers ( name ),
+        owner:users!owner_id ( full_name ),
+        order_items ( id )
+      `)
+      .is("deleted_at", null)
+      .not("status", "in", "(completed,dispatched,cancelled)")
+      .lt("delivery_date", todayStr)
+      .order("delivery_date", { ascending: true }),
+  ]);
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  // Query 2: Backlog — delivery_date is in the past, not completed/dispatched/cancelled
-  const { data: backlogRaw, error: backlogError } = await supabase
-    .from("orders")
-    .select(`
-      id,
-      order_number,
-      delivery_date,
-      status,
-      customers ( name ),
-      owner:users!owner_id ( full_name ),
-      order_items ( id )
-    `)
-    .is("deleted_at", null)
-    .not("status", "in", "(completed,dispatched,cancelled)")
-    .lt("delivery_date", todayStr)
-    .order("delivery_date", { ascending: true }); // oldest first = most overdue
-
-  if (backlogError) {
-    return NextResponse.json({ error: backlogError.message }, { status: 500 });
-  }
+  if (error) return internalErrorResponse("Delivery Load GET", error);
+  if (backlogError) return internalErrorResponse("Delivery Load Backlog GET", backlogError);
 
   type OrderRow = {
     id: string;

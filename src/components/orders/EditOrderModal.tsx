@@ -26,7 +26,6 @@ export function EditOrderModal({ open, onOpenChange, order }: EditOrderModalProp
   const queryClient = useQueryClient();
 
   const [description, setDescription] = useState("");
-  const [materialsChecklist, setMaterialsChecklist] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
   const [priority, setPriority] = useState(false);
   const [quotedAmount, setQuotedAmount] = useState("");
@@ -34,7 +33,6 @@ export function EditOrderModal({ open, onOpenChange, order }: EditOrderModalProp
   useEffect(() => {
     if (open && order) {
       setDescription(order.description || "");
-      setMaterialsChecklist(order.materials_checklist || "");
       setDeliveryDate(order.delivery_date ? order.delivery_date.split('T')[0] : "");
       setPriority(order.priority || false);
       setQuotedAmount(order.quoted_amount ? order.quoted_amount.toString() : "");
@@ -72,7 +70,6 @@ export function EditOrderModal({ open, onOpenChange, order }: EditOrderModalProp
 
     const data: any = {};
     if (description !== (order.description || "")) data.description = description;
-    if (materialsChecklist !== (order.materials_checklist || "")) data.materials_checklist = materialsChecklist;
     if (deliveryDate !== (order.delivery_date ? order.delivery_date.split('T')[0] : "")) data.delivery_date = deliveryDate || null;
     if (priority !== (order.priority || false)) data.priority = priority;
     
@@ -162,18 +159,9 @@ export function EditOrderModal({ open, onOpenChange, order }: EditOrderModalProp
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="materialsChecklist">Materials Checklist</Label>
-            <textarea
-              id="materialsChecklist"
-              rows={3}
-              placeholder="Materials needed..."
-              className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-soft focus:border-transparent placeholder:text-text-muted transition-all"
-              value={materialsChecklist}
-              onChange={(e) => setMaterialsChecklist(e.target.value)}
-              disabled={isLocked || updateOrder.isPending}
-            />
-          </div>
+          <p className="text-xs text-text-muted pt-1">
+            Hardware &amp; material requirements are managed directly inside each item&apos;s Material Checklist.
+          </p>
         </form>
 
         <DialogFooter className="px-6 pb-6 pt-2 border-t border-border/50">

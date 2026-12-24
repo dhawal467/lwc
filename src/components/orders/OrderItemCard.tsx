@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @next/next/no-img-element */
 
 import React, { useState } from "react";
@@ -109,6 +108,7 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["order-items", orderId] });
+      queryClient.invalidateQueries({ queryKey: ["order", orderId] });
       queryClient.invalidateQueries({ queryKey: ["kanban"] });
       router.refresh();
     },
@@ -154,6 +154,7 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
       });
 
       queryClient.invalidateQueries({ queryKey: ["order-items", orderId] });
+      queryClient.invalidateQueries({ queryKey: ["order", orderId] });
       router.refresh();
       toast.success("Item photo updated");
     } catch (error) {
@@ -189,6 +190,7 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
       });
 
       queryClient.invalidateQueries({ queryKey: ["order-items", orderId] });
+      queryClient.invalidateQueries({ queryKey: ["order", orderId] });
       router.refresh();
       toast.success("Photo removed");
     } catch (error) {
@@ -224,8 +226,8 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
       setBlockNote("");
       triggerHaptic([40, 40]);
       toast.success("Item marked as blocked");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to block item");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to block item");
     } finally {
       setIsBlocking(false);
     }
@@ -247,14 +249,14 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
       queryClient.invalidateQueries({ queryKey: ["kanban"] });
       triggerHaptic([50, 80]);
       toast.success("Block cleared. Item returned to production.");
-    } catch (err: any) {
-      toast.error(err.message || "Failed to unblock item");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to unblock item");
     } finally {
       setIsUnblocking(false);
     }
   };
 
-  const getBlockedDuration = (blockedAt: string) => {
+  const getBlockedDuration = (blockedAt?: string | null) => {
     if (!blockedAt) return "0h";
     const diffMs = Date.now() - new Date(blockedAt).getTime();
     return `${Math.floor(diffMs / (1000 * 60 * 60))}h`;
@@ -264,7 +266,7 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
     <div
       className={cn(
         "bg-surface border rounded-2xl surface-bevel overflow-hidden transition-all",
-        (item as any).blocked ? "border-danger/60 ring-1 ring-danger/25" : "border-border/90"
+        item.blocked ? "border-danger/60 ring-1 ring-danger/25" : "border-border/90"
       )}
     >
       {/* Card Header */}
@@ -318,14 +320,14 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
             </div>
           </div>
 
-          {(item as any).blocked && (
+          {item.blocked && (
             <div className="inline-flex items-center gap-1.5 bg-danger text-white px-2.5 py-0.5 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider">
               <Ban className="w-3 h-3" />
               <span>
-                {BLOCK_REASONS[(item as any).blocked_reason as keyof typeof BLOCK_REASONS]?.label ||
-                  (item as any).blocked_reason}
+                {BLOCK_REASONS[item.blocked_reason as keyof typeof BLOCK_REASONS]?.label ||
+                  item.blocked_reason}
               </span>
-              <span className="opacity-75">{getBlockedDuration((item as any).blocked_at)}</span>
+              <span className="opacity-75">{getBlockedDuration(item.blocked_at)}</span>
             </div>
           )}
         </div>
@@ -358,7 +360,7 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
                 <div className="absolute right-0 mt-1.5 w-52 bg-surface border border-border rounded-xl shadow-xl z-20 py-1.5 divide-y divide-border/60">
                   {!showDeleteConfirm ? (
                     <>
-                      {item.status === "in_production" && !(item as any).blocked && (
+                      {item.status === "in_production" && !item.blocked && (
                         <div className="py-1">
                           <button
                             onClick={() => {
@@ -473,7 +475,7 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
           </div>
         )}
 
-        {item.status === "in_production" && !(item as any).blocked && (
+        {item.status === "in_production" && !item.blocked && (
           <div className="w-full flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2.5">
               {requiresSanding && (
@@ -500,7 +502,7 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
 
               {currentStage?.stage_key === "qc_check" ? (
                 <Link
-                  href={`/dashboard/orders/${orderId}/qc`}
+                  href={`/dashboard/orders/${orderId}/qc?stageId=${currentStage.id}&itemId=${item.id}`}
                   className="inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all bg-success hover:opacity-90 text-white min-h-[44px] sm:min-h-[48px] px-5 shadow-xs active:scale-[0.98]"
                 >
                   <Check className="w-4 h-4" />
@@ -538,7 +540,7 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
           </div>
         )}
 
-        {showBlockForm && !(item as any).blocked && item.status === "in_production" && (
+        {showBlockForm && !item.blocked && item.status === "in_production" && (
           <div className="w-full mt-2 p-4 bg-danger-soft/30 border border-danger/25 rounded-2xl space-y-3">
             <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-danger">
               Select Block Reason
@@ -592,13 +594,13 @@ export function OrderItemCard({ item, orderId }: OrderItemCardProps) {
           </div>
         )}
 
-        {(item as any).blocked && (
+        {item.blocked && (
           <div className="w-full flex items-center justify-between gap-3 flex-wrap">
             <span className="text-xs text-danger font-semibold flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-danger animate-pulse" />
               Blocked:{" "}
-              {BLOCK_REASONS[(item as any).blocked_reason as keyof typeof BLOCK_REASONS]?.label ||
-                (item as any).blocked_reason}
+              {BLOCK_REASONS[item.blocked_reason as keyof typeof BLOCK_REASONS]?.label ||
+                item.blocked_reason}
             </span>
             <Button
               size="default"

@@ -19,7 +19,7 @@ export async function GET() {
 
   return NextResponse.json({
     name: profile?.full_name || user.email?.split("@")[0] || "User",
-    role: profile?.role || "manager",
+    role: profile?.role || "viewer",
     email: user.email,
   });
 }

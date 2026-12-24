@@ -308,4 +308,42 @@ describe('Notification Utilities & Templates', () => {
       expect(parsed.pathname).toBe('/');
     });
   });
+
+  describe('Telegram HTML & URL Injection Escaping (SEC-02)', () => {
+    it('escapes HTML tags inside stage fallbacks, block reason fallbacks, payment_type, and order_id links', () => {
+      const paymentMsg = formatNotificationMessage('payment_recorded', {
+        order_id: 'ord-1"><script>alert(1)</script>',
+        order_number: 'ORD-<b>1',
+        amount: 5000,
+        payment_type: '<img src=x onerror=1>',
+        actor_name: 'Admin & Boss',
+      });
+
+      expect(paymentMsg).not.toContain('<script>');
+      expect(paymentMsg).not.toContain('<img src=x');
+      expect(paymentMsg).not.toContain('ORD-<b>');
+      expect(paymentMsg).toContain('ORD-&lt;b&gt;1');
+
+      const blockedMsg = formatNotificationMessage('blocked', {
+        order_id: 'ord-1',
+        order_number: 'ORD-2',
+        item_name: 'Bed',
+        reason: '<script>evil</script>',
+        actor_name: 'Manager',
+      });
+      expect(blockedMsg).not.toContain('<script>evil</script>');
+      expect(blockedMsg).toContain('&lt;script&gt;evil&lt;/script&gt;');
+
+      const stageMsg = formatNotificationMessage('stage_change', {
+        order_id: 'ord-1',
+        order_number: 'ORD-3',
+        item_name: 'Chair',
+        from_stage: '<b>bad</b>',
+        to_stage: 'polish',
+        actor_name: 'Manager',
+      });
+      expect(stageMsg).not.toContain('<b>bad</b>');
+      expect(stageMsg).toContain('&lt;b&gt;bad&lt;/b&gt;');
+    });
+  });
 });

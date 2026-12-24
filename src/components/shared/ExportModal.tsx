@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Download, Loader2, FileSpreadsheet, Users, IndianRupee, Factory } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { getTodayIST } from "@/lib/date";
 
 interface ExportModalProps {
   open: boolean;
@@ -85,7 +86,7 @@ export function ExportModal({ open, onOpenChange }: ExportModalProps) {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `export_${new Date().toISOString().split("T")[0]}.csv`;
+      a.download = `export_${getTodayIST()}.csv`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);

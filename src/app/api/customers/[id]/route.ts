@@ -1,45 +1,36 @@
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (!user || authError) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
   const { id } = params;
 
-  // 1. Fetch customer details
-  const { data: customer, error: customerError } = await supabase
-    .from("customers")
-    .select("*")
-    .eq("id", id)
-    .single();
+  const [{ data: customer, error: customerError }, { data: orders, error: ordersError }] =
+    await Promise.all([
+      auth.supabase
+        .from("customers")
+        .select("id, name, phone, address, notes, created_at")
+        .eq("id", id)
+        .single(),
+      auth.supabase
+        .from("orders")
+        .select(
+          "id, order_number, status, priority, delivery_date, quoted_amount, created_at, deleted_at"
+        )
+        .eq("customer_id", id)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false }),
+    ]);
 
-  if (customerError) {
-    return NextResponse.json({ error: customerError.message }, { status: 500 });
-  }
-
-  // 2. Fetch order history for this customer
-  const { data: orders, error: ordersError } = await supabase
-    .from("orders")
-    .select("*")
-    .eq("customer_id", id)
-    .order("created_at", { ascending: false });
-
-  if (ordersError) {
-    return NextResponse.json({ error: ordersError.message }, { status: 500 });
-  }
+  if (customerError) return internalErrorResponse("Customer GET", customerError);
+  if (ordersError) return internalErrorResponse("Customer Orders GET", ordersError);
 
   return NextResponse.json({ customer, orders });
 }
@@ -48,29 +39,8 @@ export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (!user || authError) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Role check: only admin or manager can update customer
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "admin" && profile?.role !== "manager") {
-    return NextResponse.json(
-      { error: "Forbidden: Admins and Managers only" },
-      { status: 403 }
-    );
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
   let body: Record<string, unknown>;
   try {
@@ -106,61 +76,29 @@ export async function PATCH(
     );
   }
 
-  const { id } = params;
-
-  const { data, error } = await supabase
+  const { data, error } = await auth.supabase
     .from("customers")
     .update(updates)
-    .eq("id", id)
-    .select()
+    .eq("id", params.id)
+    .select("id, name, phone, address, notes, created_at")
     .single();
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
+  if (error) return internalErrorResponse("Customer PATCH", error);
   return NextResponse.json(data);
 }
 
 export async function DELETE(
-  request: Request,
+  _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
-  if (!user || authError) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Role check: only admin or manager can delete customer
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "admin" && profile?.role !== "manager") {
-    return NextResponse.json(
-      { error: "Forbidden: Admins and Managers only" },
-      { status: 403 }
-    );
-  }
-
-  const { id } = params;
-
-  // Hard delete customer (Orders must be handled by CASCADE or soft-deleted separately if required, but PRD allows hard delete for customers if needed)
-  const { error } = await supabase
+  const { error } = await auth.supabase
     .from("customers")
     .delete()
-    .eq("id", id);
+    .eq("id", params.id);
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
+  if (error) return internalErrorResponse("Customer DELETE", error);
   return NextResponse.json({ success: true });
 }

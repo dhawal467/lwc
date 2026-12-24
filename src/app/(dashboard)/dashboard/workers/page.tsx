@@ -2,16 +2,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import React, { useState, useEffect } from "react";
-import { 
-  useWorkers, 
-  useAttendance, 
-  useMarkAttendance, 
+import {
+  useWorkers,
+  useAttendance,
+  useMarkAttendance,
   useToggleWorkerStatus,
   useAddWorker,
   useDeleteWorker,
   useUpdateWorker,
-  Worker
+  Worker,
 } from "@/hooks/useWorkers";
+import { formatDateKeyIST } from "@/lib/date";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,12 +61,11 @@ export default function WorkersPage() {
 
   const isAdmin = userRole === 'admin';
 
-  // Generate last 7 days dates for attendance
+  // Generate last 7 days dates in IST for attendance
   const today = new Date();
   const last7Days = Array.from({ length: 7 }).map((_, i) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() - (6 - i));
-    return d.toISOString().split("T")[0]; // YYYY-MM-DD
+    const d = new Date(today.getTime() - (6 - i) * 24 * 60 * 60 * 1000);
+    return formatDateKeyIST(d); // YYYY-MM-DD
   });
 
   const [mobileSelectedDate, setMobileSelectedDate] = useState(last7Days[last7Days.length - 1]);

@@ -1,32 +1,27 @@
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { data, error } = await supabase
+  const { data, error } = await auth.supabase
     .from("order_events")
-    .select(`
+    .select(
+      `
       *,
       actor:users!actor_id ( id, full_name )
-    `)
+    `
+    )
     .eq("order_id", params.id)
     .order("created_at", { ascending: false });
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
+  if (error) return internalErrorResponse("Order Events GET", error);
   return NextResponse.json(data);
 }
 
@@ -34,39 +29,31 @@ export async function POST(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
   try {
     const { content, order_item_id } = await request.json();
 
-    if (!content) {
+    if (typeof content !== "string" || !content.trim()) {
       return NextResponse.json({ error: "Content is required" }, { status: 400 });
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await auth.supabase
       .from("order_events")
       .insert({
         order_id: params.id,
         order_item_id: order_item_id || null,
-        actor_id: user.id,
-        event_type: 'note',
-        payload: { content }
+        actor_id: auth.user.id,
+        event_type: "note",
+        payload: { content: content.trim() },
       })
       .select()
       .single();
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
+    if (error) return internalErrorResponse("Order Events POST", error);
     return NextResponse.json(data, { status: 201 });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch (err) {
+    return internalErrorResponse("Order Events POST", err);
   }
 }

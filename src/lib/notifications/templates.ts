@@ -6,15 +6,17 @@
  */
 
 import { STAGE_LABELS, BLOCK_REASON_LABELS } from '@/lib/design-constants';
+import { formatINR } from '@/lib/utils';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://your-app.vercel.app';
 
 function orderLink(orderId: string): string {
-  return `${APP_URL}/dashboard/orders/${orderId}`;
+  const safeId = escapeHtml(encodeURIComponent(String(orderId || '')));
+  return `${APP_URL}/dashboard/orders/${safeId}`;
 }
 
 export function escapeHtml(text: string): string {
-  return text
+  return String(text)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -23,16 +25,11 @@ export function escapeHtml(text: string): string {
 }
 
 function stageLabel(key: string): string {
-  return STAGE_LABELS[key] || key.replace(/_/g, ' ');
+  return STAGE_LABELS[key] || escapeHtml(key.replace(/_/g, ' '));
 }
 
 function blockReasonLabel(reason: string): string {
-  return BLOCK_REASON_LABELS[reason] || reason.replace(/_/g, ' ');
-}
-
-function formatCurrency(amount: number | string): string {
-  const num = typeof amount === 'string' ? parseFloat(amount) : amount;
-  return `₹${num.toLocaleString('en-IN')}`;
+  return BLOCK_REASON_LABELS[reason] || escapeHtml(reason.replace(/_/g, ' '));
 }
 
 export interface NotificationTemplate {
@@ -214,16 +211,16 @@ function itemUnblocked(p: Payload): NotificationTemplate {
 
 function paymentRecorded(p: Payload): NotificationTemplate {
   const typeLabel = p.payment_type
-    ? p.payment_type.charAt(0).toUpperCase() + p.payment_type.slice(1)
+    ? escapeHtml(p.payment_type.charAt(0).toUpperCase() + p.payment_type.slice(1))
     : '';
 
   const lines = [
     `💰 <b>Payment Received — #${escapeHtml(p.order_number || '')}</b>`,
     '',
     p.customer_name ? `Customer: ${escapeHtml(p.customer_name)}` : null,
-    `Amount: ${formatCurrency(p.amount || 0)} (${typeLabel})`,
+    `Amount: ${formatINR(p.amount || 0)} (${typeLabel})`,
     `Recorded by: ${escapeHtml(p.actor_name || 'Unknown')}`,
-    p.balance_due !== undefined ? `Balance due: ${formatCurrency(p.balance_due)}` : null,
+    p.balance_due !== undefined ? `Balance due: ${formatINR(p.balance_due)}` : null,
     '',
     `🔗 <a href="${orderLink(p.order_id)}">View Order</a>`,
   ].filter(Boolean);

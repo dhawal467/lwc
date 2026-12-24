@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { DashboardStatsCards } from "./components/DashboardStatsCards";
 import { DownloadFinancialsButton } from "./components/DownloadFinancialsButton";
+import { getTodayIST } from "@/lib/date";
 
 export default async function DashboardPage() {
   const supabase = createClient();
@@ -40,7 +41,7 @@ export default async function DashboardPage() {
   }
 
   const isAdmin = role === "admin";
-  const today = new Date().toISOString();
+  const today = getTodayIST();
 
   const [{ data: recentOrders }, { data: overdueOrders }, { data: activeItems }] =
     await Promise.all([
@@ -71,7 +72,7 @@ export default async function DashboardPage() {
         )
         .is("deleted_at", null)
         .lt("delivery_date", today)
-        .neq("status", "completed")
+        .not("status", "in", "(completed,dispatched,cancelled)")
         .order("delivery_date", { ascending: true })
         .limit(5),
       supabase
@@ -285,11 +286,17 @@ export default async function DashboardPage() {
               <div className="divide-y divide-border/70">
                 {overdueOrders && overdueOrders.length > 0 ? (
                   overdueOrders.map((order) => {
-                    const daysLate = Math.floor(
-                      (new Date().getTime() -
-                        new Date(order.delivery_date).getTime()) /
-                        (1000 * 60 * 60 * 24)
-                    );
+                    const dueKey = String(order.delivery_date || "").split("T")[0];
+                    const daysLate = dueKey
+                      ? Math.max(
+                          1,
+                          Math.floor(
+                            (Date.parse(`${today}T00:00:00Z`) -
+                              Date.parse(`${dueKey}T00:00:00Z`)) /
+                              (1000 * 60 * 60 * 24)
+                          )
+                        )
+                      : 0;
                     const customerName =
                       (Array.isArray(order.customers)
                         ? order.customers[0]?.name

@@ -1,20 +1,12 @@
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const role = user.app_metadata?.role;
-  if (role !== 'admin') {
-    return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
-  }
+  const auth = await requireWorkshopAuth(true);
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
 
   try {
     const { searchParams } = new URL(request.url);
@@ -104,7 +96,6 @@ export async function GET(request: Request) {
     });
 
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Internal Server Error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return internalErrorResponse("Finance Outstanding API", err);
   }
 }

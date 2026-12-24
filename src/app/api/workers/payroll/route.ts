@@ -16,45 +16,39 @@ export async function GET(request: Request) {
   const { month, startDate, endDate } = getMonthDateRange(monthParam);
 
   try {
-    // 1. Fetch active workers
-    const { data: workers, error: workersError } = await supabase
-      .from("workers")
-      .select("*")
-      .or("active.eq.true,active.is.null")
-      .order("name", { ascending: true });
+    const [
+      { data: workers, error: workersError },
+      { data: attendance, error: attendanceError },
+      { data: advances, error: advancesError },
+      { data: settlements, error: settlementsError },
+    ] = await Promise.all([
+      supabase
+        .from("workers")
+        .select("id, name, department, phone, active, created_at")
+        .or("active.eq.true,active.is.null")
+        .order("name", { ascending: true }),
+      supabase
+        .from("worker_attendance_all")
+        .select("worker_id, shifts_worked, status, date")
+        .gte("date", startDate)
+        .lte("date", endDate),
+      supabase
+        .from("worker_advances")
+        .select("worker_id, amount, date")
+        .gte("date", startDate)
+        .lte("date", endDate),
+      supabase.from("payroll_settlements").select("*").eq("month", month),
+    ]);
 
     if (workersError) {
       return NextResponse.json({ error: workersError.message }, { status: 500 });
     }
-
-    // 2. Fetch attendance for date range
-    const { data: attendance, error: attendanceError } = await supabase
-      .from("attendance")
-      .select("worker_id, shifts_worked, status, date")
-      .gte("date", startDate)
-      .lte("date", endDate);
-
     if (attendanceError) {
       return NextResponse.json({ error: attendanceError.message }, { status: 500 });
     }
-
-    // 3. Fetch advances for date range
-    const { data: advances, error: advancesError } = await supabase
-      .from("worker_advances")
-      .select("worker_id, amount, date")
-      .gte("date", startDate)
-      .lte("date", endDate);
-
     if (advancesError) {
       return NextResponse.json({ error: advancesError.message }, { status: 500 });
     }
-
-    // 4. Fetch frozen historical settlements if any
-    const { data: settlements, error: settlementsError } = await supabase
-      .from("payroll_settlements")
-      .select("*")
-      .eq("month", month);
-
     if (settlementsError) {
       console.warn("payroll_settlements query warning:", settlementsError.message);
     }
@@ -122,7 +116,7 @@ export async function POST(request: Request) {
     const [workersRes, attendanceRes, advancesRes] = await Promise.all([
       supabase.from("workers").select("*").in("id", workerIds),
       supabase
-        .from("attendance")
+        .from("worker_attendance_all")
         .select("worker_id, shifts_worked, status, date")
         .in("worker_id", workerIds)
         .gte("date", startDate)

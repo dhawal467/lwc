@@ -22,9 +22,9 @@ export function DashboardStatsCards() {
     },
     {
       label: "On Hold",
-      value: 0,
-      sub: "Awaiting clearance",
-      tone: "text-text-primary",
+      value: isLoading ? "—" : stats?.onHoldOrders || 0,
+      sub: "Blocked or paused orders",
+      tone: (stats?.onHoldOrders || 0) > 0 ? "text-warning" : "text-text-primary",
       dot: "bg-warning",
     },
     {

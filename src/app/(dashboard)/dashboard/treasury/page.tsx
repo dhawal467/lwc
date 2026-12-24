@@ -9,8 +9,11 @@ import {
   BookOpen,
   Calendar,
   Check,
+  Image as ImageIcon,
+  Loader2,
   PieChart,
   Plus,
+  RefreshCw,
   Scale,
   Settings2,
   Wallet,
@@ -42,6 +45,32 @@ export default function TreasuryHubPage() {
   const [companyFilter, setCompanyFilter] = useState<"all" | TreasuryCompanyTag>("all");
   const [rejectTargetId, setRejectTargetId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [proofTarget, setProofTarget] = useState<{ title: string; path: string } | null>(null);
+  const [proofSignedUrl, setProofSignedUrl] = useState<string | null>(null);
+  const [proofLoading, setProofLoading] = useState(false);
+  const [proofError, setProofError] = useState(false);
+
+  const loadSignedReceipt = async (path: string) => {
+    setProofLoading(true);
+    setProofError(false);
+    setProofSignedUrl(null);
+    try {
+      const res = await fetch(`/api/treasury/receipt-url?path=${encodeURIComponent(path)}`);
+      if (!res.ok) throw new Error("Unable to fetch receipt URL");
+      const json = (await res.json()) as { url?: string };
+      if (!json.url) throw new Error("Missing signed URL");
+      setProofSignedUrl(json.url);
+    } catch {
+      setProofError(true);
+    } finally {
+      setProofLoading(false);
+    }
+  };
+
+  const openReceiptProof = (title: string, path: string) => {
+    setProofTarget({ title, path });
+    void loadSignedReceipt(path);
+  };
 
   if (isLoading) {
     return (
@@ -473,6 +502,24 @@ export default function TreasuryHubPage() {
                       </span>
                     </div>
 
+                    {item.receipt_url && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          openReceiptProof(
+                            `${item.target_name} · ${formatINR(item.amount)}`,
+                            item.receipt_url as string
+                          )
+                        }
+                        className="w-full justify-center gap-1.5 min-h-[40px]"
+                      >
+                        <ImageIcon className="w-3.5 h-3.5 text-primary" />
+                        <span>View Bill Proof</span>
+                      </Button>
+                    )}
+
                     {data.isAdmin && (
                       <div className="grid grid-cols-2 gap-2 pt-1">
                         <Button
@@ -604,6 +651,72 @@ export default function TreasuryHubPage() {
               Confirm Reject → Draw
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Receipt Signed URL Proof Viewer */}
+      <Dialog
+        open={!!proofTarget}
+        onOpenChange={(o) => {
+          if (!o) {
+            setProofTarget(null);
+            setProofSignedUrl(null);
+            setProofError(false);
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Bill Proof · {proofTarget?.title}</DialogTitle>
+            <DialogDescription>
+              Private signed receipt preview (expires in 5 minutes).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="px-6 pb-6">
+            {proofLoading ? (
+              <div className="h-64 rounded-xl border border-border bg-surface-raised flex items-center justify-center">
+                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              </div>
+            ) : proofError || !proofSignedUrl ? (
+              <div className="h-52 rounded-xl border border-dashed border-danger/40 bg-danger-soft/20 flex flex-col items-center justify-center gap-3 p-4 text-center">
+                <p className="text-sm font-medium text-danger">
+                  Receipt unavailable — Refresh
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => proofTarget && loadSignedReceipt(proofTarget.path)}
+                  className="gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Refresh Proof</span>
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={proofSignedUrl}
+                  alt="Treasury bill receipt"
+                  className="w-full max-h-[60vh] object-contain rounded-xl border border-border bg-surface-raised"
+                  onError={() => setProofError(true)}
+                />
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => proofTarget && loadSignedReceipt(proofTarget.path)}
+                    className="gap-1.5"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Refresh Signed Link</span>
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -1,76 +1,63 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const auth = await requireWorkshopAuth(true);
+  if (!auth.ok) return auth.response;
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    const { active, name, department, phone } = body;
+
+    const updateData: {
+      active?: boolean;
+      name?: string;
+      department?: string | null;
+      phone?: string | null;
+    } = {};
+
+    if (typeof active === "boolean") updateData.active = active;
+    if (typeof name === "string" && name.trim()) updateData.name = name.trim();
+    if (typeof department === "string" || department === null) {
+      updateData.department = typeof department === "string" ? department.trim() || null : null;
+    }
+    if (typeof phone === "string" || phone === null) {
+      updateData.phone = typeof phone === "string" ? phone.trim() || null : null;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
+    }
+
+    const { data, error } = await auth.supabase
+      .from("workers")
+      .update(updateData)
+      .eq("id", params.id)
+      .select("id, name, department, phone, active, created_at")
+      .single();
+
+    if (error) return internalErrorResponse("Worker PATCH", error);
+    return NextResponse.json(data);
+  } catch (err) {
+    return internalErrorResponse("Worker PATCH", err);
   }
-
-  // Only admin can modify workers
-  const role = user.app_metadata?.role;
-  if (role !== "admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  const body = await request.json();
-  const { active, name, department, phone } = body;
-
-  const updateData: any = {};
-  if (typeof active === "boolean") updateData.active = active;
-  if (typeof name === "string") updateData.name = name;
-  if (typeof department === "string") updateData.department = department;
-  if (typeof phone === "string" || phone === null) updateData.phone = phone;
-
-  if (Object.keys(updateData).length === 0) {
-    return NextResponse.json({ error: "No valid fields to update" }, { status: 400 });
-  }
-
-  const { data, error } = await supabase
-    .from("workers")
-    .update(updateData)
-    .eq("id", params.id)
-    .select()
-    .single();
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
-  return NextResponse.json(data);
 }
 
 export async function DELETE(
-  request: Request,
+  _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const auth = await requireWorkshopAuth(true);
+  if (!auth.ok) return auth.response;
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Only admin can delete workers
-  const role = user.app_metadata?.role;
-  if (role !== "admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  const { error } = await supabase
+  const { error } = await auth.supabase
     .from("workers")
     .delete()
     .eq("id", params.id);
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-
+  if (error) return internalErrorResponse("Worker DELETE", error);
   return NextResponse.json({ success: true });
 }

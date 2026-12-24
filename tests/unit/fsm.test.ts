@@ -1,9 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TRACK_A_STAGES, TRACK_B_STAGES, STAGE_CONFIG } from '@/lib/fsm/tracks';
 import {
+  advanceStage,
   advanceOrderItemStage,
-  sendBackOrderItemToStage,
+  cancelOrderItems,
+  confirmOrderItem,
+  demoteOrderItemStage,
   recalculateOrderStatus,
+  sendBackOrderItemToStage,
+  sendBackToStage,
 } from '@/lib/fsm/engine';
 import { createServiceRoleClient } from '@/lib/supabase/service';
 
@@ -595,6 +600,249 @@ describe('FSM Unit Test Suite', () => {
         id: 'ord-pending',
         fields: { status: 'confirmed' },
       });
+    });
+  });
+
+  describe('Phase 1 advanceStage/sendBack & Phase 2 confirm/demote/cancel (TEST-01)', () => {
+    it('enforces qc_checks checked_at >= started_at window on advanceStage', async () => {
+      const gteCalls: Array<[string, unknown]> = [];
+      (createServiceRoleClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        from: vi.fn((table: string) => {
+          if (table === 'orders') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: {
+                      id: 'ord-p1',
+                      status: 'in_production',
+                      order_stages: [
+                        {
+                          id: 'st-qc',
+                          stage_key: 'qc_check',
+                          status: 'in_progress',
+                          sequence_position: 30,
+                          sanding_complete: false,
+                          started_at: '2026-12-20T10:00:00.000Z',
+                          order_item_id: null,
+                        },
+                        {
+                          id: 'st-disp',
+                          stage_key: 'dispatch',
+                          status: 'pending',
+                          sequence_position: 40,
+                          sanding_complete: false,
+                          started_at: null,
+                          order_item_id: null,
+                        },
+                      ],
+                    },
+                    error: null,
+                  }),
+                })),
+              })),
+              update: vi.fn(() => ({
+                eq: vi.fn().mockResolvedValue({ error: null }),
+              })),
+            };
+          }
+          if (table === 'qc_checks') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    gte: vi.fn((col: string, val: unknown) => {
+                      gteCalls.push([col, val]);
+                      return { limit: vi.fn().mockResolvedValue({ data: [{ id: 'qc-fresh' }], error: null }) };
+                    }),
+                  })),
+                })),
+              })),
+            };
+          }
+          if (table === 'order_stages') {
+            return {
+              update: vi.fn(() => ({
+                eq: vi.fn((_c: string, id: string) => ({
+                  eq: vi.fn(() => ({
+                    select: vi.fn().mockResolvedValue({ data: [{ id }], error: null }),
+                  })),
+                })),
+              })),
+            };
+          }
+          return {};
+        }),
+      });
+
+      await expect(advanceStage('ord-p1', 'actor-1')).resolves.toBeUndefined();
+      expect(gteCalls).toEqual([['checked_at', '2026-12-20T10:00:00.000Z']]);
+    });
+
+    it('creates stages in confirmOrderItem and updates target stage in sendBackToStage', async () => {
+      const insertedStages: Array<Record<string, unknown>> = [];
+      (createServiceRoleClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        from: vi.fn((table: string) => {
+          if (table === 'order_items') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: { id: 'item-1', order_id: 'ord-1', status: 'confirmed', track: 'B', deleted_at: null },
+                    error: null,
+                  }),
+                  is: vi.fn().mockResolvedValue({
+                    data: [{ status: 'in_production' }],
+                    error: null,
+                  }),
+                })),
+              })),
+              update: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  eq: vi.fn(() => ({
+                    is: vi.fn(() => ({
+                      select: vi.fn(() => ({
+                        maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'item-1' }, error: null }),
+                      })),
+                    })),
+                  })),
+                })),
+              })),
+            };
+          }
+          if (table === 'order_stages') {
+            return {
+              insert: vi.fn((rows: Array<Record<string, unknown>>) => {
+                insertedStages.push(...rows);
+                return Promise.resolve({ error: null });
+              }),
+            };
+          }
+          if (table === 'orders') {
+            return {
+              update: vi.fn(() => ({
+                eq: vi.fn().mockResolvedValue({ error: null }),
+              })),
+            };
+          }
+          return {};
+        }),
+      });
+
+      await expect(confirmOrderItem('item-1', 'actor-1')).resolves.toBeUndefined();
+      expect(insertedStages).toHaveLength(TRACK_B_STAGES.length);
+      expect(insertedStages[0].stage_key).toBe('frame_making');
+      expect(insertedStages[0].status).toBe('in_progress');
+    });
+
+    it('reverts current stage in demoteOrderItemStage, re-activates earlier stage in sendBackToStage, and cancels active items', async () => {
+      const updates: Array<{ table: string; fields: Record<string, unknown> }> = [];
+      (createServiceRoleClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        from: vi.fn((table: string) => {
+          if (table === 'order_items') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: {
+                      id: 'item-2',
+                      order_id: 'ord-2',
+                      name: 'Bed',
+                      status: 'in_production',
+                      blocked: false,
+                      track: 'A',
+                      order_stages: [
+                        { id: 's1', order_item_id: 'item-2', stage_key: 'carpentry', status: 'complete', sequence_position: 1, sanding_complete: true, started_at: null },
+                        { id: 's2', order_item_id: 'item-2', stage_key: 'polish', status: 'in_progress', sequence_position: 2, sanding_complete: false, started_at: null },
+                      ],
+                    },
+                    error: null,
+                  }),
+                  is: vi.fn(() =>
+                    Object.assign(
+                      Promise.resolve({ data: [{ status: 'in_production' }], error: null }),
+                      {
+                        not: vi.fn().mockResolvedValue({ data: [{ id: 'item-2' }], error: null }),
+                      }
+                    )
+                  ),
+                })),
+              })),
+              update: vi.fn((fields: Record<string, unknown>) => {
+                updates.push({ table, fields });
+                return {
+                  eq: vi.fn().mockResolvedValue({ error: null }),
+                  in: vi.fn().mockResolvedValue({ error: null }),
+                };
+              }),
+            };
+          }
+          if (table === 'orders') {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({
+                    data: {
+                      id: 'ord-2',
+                      status: 'in_production',
+                      order_stages: [
+                        { id: 'p1', order_item_id: null, stage_key: 'carpentry', status: 'complete', sequence_position: 10, sanding_complete: true, started_at: null },
+                        { id: 'p2', order_item_id: null, stage_key: 'qc_check', status: 'in_progress', sequence_position: 30, sanding_complete: false, started_at: null },
+                      ],
+                    },
+                    error: null,
+                  }),
+                })),
+              })),
+              update: vi.fn((fields: Record<string, unknown>) => {
+                updates.push({ table, fields });
+                return { eq: vi.fn().mockResolvedValue({ error: null }) };
+              }),
+            };
+          }
+          if (table === 'order_stages') {
+            return {
+              update: vi.fn((fields: Record<string, unknown>) => {
+                updates.push({ table, fields });
+                return {
+                  eq: vi.fn().mockResolvedValue({ error: null }),
+                  in: vi.fn(() => ({
+                    in: vi.fn().mockResolvedValue({ error: null }),
+                  })),
+                };
+              }),
+            };
+          }
+          return {};
+        }),
+      });
+
+      await expect(demoteOrderItemStage('item-2', 'actor-1')).resolves.toBeUndefined();
+      expect(updates).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ table: 'order_stages', fields: expect.objectContaining({ status: 'reverted' }) }),
+          expect.objectContaining({ table: 'order_items', fields: expect.objectContaining({ current_stage_key: 'carpentry' }) }),
+        ])
+      );
+
+      updates.length = 0;
+      await expect(sendBackToStage('ord-2', 'carpentry', 'actor-1')).resolves.toBeUndefined();
+      expect(updates).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ table: 'order_stages', fields: expect.objectContaining({ status: 'failed' }) }),
+          expect.objectContaining({ table: 'order_stages', fields: expect.objectContaining({ status: 'in_progress', sanding_complete: false }) }),
+          expect.objectContaining({ table: 'orders', fields: expect.objectContaining({ current_stage_key: 'carpentry' }) }),
+        ])
+      );
+
+      updates.length = 0;
+      await expect(cancelOrderItems('ord-2', 'actor-1')).resolves.toBeUndefined();
+      expect(updates).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ table: 'order_items', fields: { status: 'cancelled' } }),
+          expect.objectContaining({ table: 'order_stages', fields: { status: 'cancelled' } }),
+        ])
+      );
     });
   });
 });

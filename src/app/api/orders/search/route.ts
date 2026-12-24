@@ -1,15 +1,12 @@
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
 
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q");
@@ -44,12 +41,8 @@ export async function GET(request: Request) {
       .limit(5),
   ]);
 
-  if (byNumber.error) {
-    return NextResponse.json({ error: byNumber.error.message }, { status: 500 });
-  }
-  if (byCustomer.error) {
-    return NextResponse.json({ error: byCustomer.error.message }, { status: 500 });
-  }
+  if (byNumber.error) return internalErrorResponse("Orders Search byNumber", byNumber.error);
+  if (byCustomer.error) return internalErrorResponse("Orders Search byCustomer", byCustomer.error);
 
   // Merge and deduplicate by id, cap at 8 results
   const seen = new Set<string>();

@@ -44,6 +44,8 @@ export function useAddPayment(orderId: string) {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["payments", orderId] });
+      queryClient.invalidateQueries({ queryKey: ["order", orderId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
       queryClient.invalidateQueries({ queryKey: ["treasury"] });
     },
   });
@@ -59,6 +61,8 @@ export function useDeletePayment(orderId: string) {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["payments", orderId] });
+      queryClient.invalidateQueries({ queryKey: ["order", orderId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-stats"] });
       queryClient.invalidateQueries({ queryKey: ["treasury"] });
     },
   });

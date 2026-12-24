@@ -21,59 +21,45 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import { usePayroll, useSettlePayroll, WorkerPayrollRecord, Worker } from "@/hooks/useWorkers";
-import { TreasuryAccountSelect } from "@/components/treasury/TreasuryAccountSelect";
 import type { TreasuryCompanyTag } from "@/lib/treasury/types";
 import { WorkerAttendanceModal } from "@/components/workers/WorkerAttendanceModal";
-import { cn } from "@/lib/utils";
+import { PayrollSettleDialog } from "@/components/workers/PayrollSettleDialog";
+import { cn, formatINR } from "@/lib/utils";
+import { getCurrentMonthIST } from "@/lib/date";
 import { triggerHaptic } from "@/lib/haptics";
 import { toast } from "sonner";
 
-function formatINR(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
 function shiftMonth(monthStr: string, delta: number): string {
   const [year, month] = monthStr.split("-").map(Number);
-  const d = new Date(year, month - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const d = new Date(Date.UTC(year, month - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
 function formatMonthTitle(monthStr: string): string {
   const [year, month] = monthStr.split("-").map(Number);
-  return new Date(year, month - 1, 1).toLocaleDateString("en-IN", {
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", {
     month: "long",
     year: "numeric",
+    timeZone: "UTC",
   });
 }
 
 function formatDateRange(startDateStr?: string, endDateStr?: string): string {
   if (!startDateStr || !endDateStr) return "";
-  const start = new Date(startDateStr);
-  const end = new Date(endDateStr);
-  const sDay = String(start.getDate()).padStart(2, "0");
-  const sMon = start.toLocaleDateString("en-IN", { month: "short" });
-  const eDay = String(end.getDate()).padStart(2, "0");
-  const eMon = end.toLocaleDateString("en-IN", { month: "short" });
-  const year = end.getFullYear();
-  return `${sDay} ${sMon} – ${eDay} ${eMon} ${year}`;
+  const [sy, sm, sd] = startDateStr.split("-").map(Number);
+  const [ey, em, ed] = endDateStr.split("-").map(Number);
+  const start = new Date(Date.UTC(sy, sm - 1, sd));
+  const end = new Date(Date.UTC(ey, em - 1, ed));
+  const sDay = String(start.getUTCDate()).padStart(2, "0");
+  const sMon = start.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" });
+  const eDay = String(end.getUTCDate()).padStart(2, "0");
+  const eMon = end.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" });
+  return `${sDay} ${sMon} – ${eDay} ${eMon} ${end.getUTCFullYear()}`;
 }
 
 export default function PayrollLedgerPage() {
-  const now = new Date();
-  const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const currentMonthStr = getCurrentMonthIST();
 
   const [selectedMonth, setSelectedMonth] = useState(currentMonthStr);
   const [searchQuery, setSearchQuery] = useState("");
@@ -738,71 +724,24 @@ export default function PayrollLedgerPage() {
         />
       )}
 
-      {/* Settle Month Confirmation Dialog */}
-      <Dialog open={showSettleConfirm} onOpenChange={setShowSettleConfirm}>
-        <DialogContent className="max-w-md w-full">
-          <DialogHeader>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
-              <div>
-                <DialogTitle>Settle & Freeze Payroll</DialogTitle>
-                <DialogDescription className="mt-1">
-                  Freeze artisan wage settlement for{" "}
-                  <strong>{formatMonthTitle(selectedMonth)}</strong>?
-                </DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-
-          <div className="text-xs text-text-secondary bg-surface-raised p-3 rounded-lg space-y-1.5 border border-border">
-            <p>
-              • <strong>Immutable Snapshot:</strong> All {data?.workers?.length || 0} artisan figures (total net payable:{" "}
-              <strong>{formatINR(totals.totalNetPayable)}</strong>) will be permanently saved.
-            </p>
-            <p>
-              • <strong>Audit Integrity:</strong> Future edits to past attendance or advances will not mutate this month&apos;s settlement.
-            </p>
-          </div>
-
-          <div className="px-6 py-2">
-            <TreasuryAccountSelect
-              id="payroll-wallet-select"
-              label="Deduct Net Payout From Treasury Account (Optional)"
-              emptyOptionLabel="Record Payroll Snapshot Only"
-              walletNodeId={settleWalletId}
-              onWalletChange={(id, inferredCompany) => {
-                setSettleWalletId(id);
-                if (inferredCompany) setSettleCompany(inferredCompany);
-              }}
-              medium={settleMedium}
-              onMediumChange={setSettleMedium}
-              company={settleCompany}
-              onCompanyChange={setSettleCompany}
-            />
-          </div>
-
-          <DialogFooter className="flex sm:flex-row gap-2 justify-end mt-4">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setShowSettleConfirm(false)}
-              disabled={settleMutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={handleSettleMonth}
-              disabled={settleMutation.isPending}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
-            >
-              {settleMutation.isPending ? "Freezing..." : "Confirm & Settle Month"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PayrollSettleDialog
+        open={showSettleConfirm}
+        onOpenChange={setShowSettleConfirm}
+        monthTitle={formatMonthTitle(selectedMonth)}
+        workerCount={data?.workers?.length || 0}
+        totalNetPayable={totals.totalNetPayable}
+        walletNodeId={settleWalletId}
+        onWalletChange={(id, inferredCompany) => {
+          setSettleWalletId(id);
+          if (inferredCompany) setSettleCompany(inferredCompany);
+        }}
+        medium={settleMedium}
+        onMediumChange={setSettleMedium}
+        company={settleCompany}
+        onCompanyChange={setSettleCompany}
+        isPending={settleMutation.isPending}
+        onConfirm={handleSettleMonth}
+      />
     </div>
   );
 }

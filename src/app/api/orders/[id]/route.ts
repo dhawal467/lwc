@@ -1,24 +1,17 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
-import { cancelOrderItems } from "@/lib/fsm/engine";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 import { logOrderEvent } from "@/lib/events";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { data: order, error } = await supabase
+  const { data: order, error } = await auth.supabase
     .from("orders")
     .select(`
       *,
@@ -43,41 +36,23 @@ export async function GET(
 }
 
 export async function DELETE(
-  request: Request,
+  _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // Role check: only admin or manager can soft-delete orders
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (!profile || (profile.role !== "admin" && profile.role !== "manager")) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  const { error } = await supabase
+  const { error } = await auth.supabase
     .from("orders")
     .update({ deleted_at: new Date().toISOString() })
     .eq("id", params.id);
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return internalErrorResponse("Order DELETE", error);
 
-  // Cascade soft-delete to child items
-  await supabase
-    .from('order_items')
+  await auth.supabase
+    .from("order_items")
     .update({ deleted_at: new Date().toISOString() })
-    .eq('order_id', params.id);
+    .eq("order_id", params.id);
 
   return NextResponse.json({ success: true });
 }
@@ -86,7 +61,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const auth = await requireTreasuryAuth(false);
+  const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
   const { supabase, user, role } = auth;
   const profile = { role };
@@ -121,7 +96,7 @@ export async function PATCH(
     }
 
     const isLocked = ["dispatched", "completed"].includes(order.status);
-    const updateData: any = {};
+    const updateData: Record<string, unknown> = {};
 
     // Fields always editable
     if (delivery_date !== undefined) updateData.delivery_date = delivery_date;
@@ -201,22 +176,13 @@ export async function PATCH(
       await logOrderEvent({
         orderId: params.id,
         actorId: user.id,
-        eventType: 'delivery_date_changed',
-        payload: { from: order.delivery_date, to: delivery_date }
+        eventType: "delivery_date_changed",
+        payload: { from: order.delivery_date, to: delivery_date },
       });
     }
 
-    // If order is cancelled, cascade cancellation to all items
-    if (updateData.status === "cancelled") {
-      try {
-        await cancelOrderItems(params.id, user.id);
-      } catch (err: any) {
-        console.error("Failed to cascade order cancellation:", err.message);
-      }
-    }
-
     return NextResponse.json(updatedOrder);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Internal Server Error" }, { status: 500 });
+  } catch (err) {
+    return internalErrorResponse("Order PATCH", err);
   }
 }

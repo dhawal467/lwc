@@ -1,53 +1,77 @@
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
-import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 import { pickCreateOrderFields } from "@/lib/security/orders";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
-  const supabase = createClient();
+const DEFAULT_PAGE_LIMIT = 100;
+const MAX_PAGE_LIMIT = 200;
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export async function GET(request: Request) {
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
 
   const { searchParams } = new URL(request.url);
   const status = searchParams.get("status");
-  const customer_id = searchParams.get("customer_id");
+  const customerId = searchParams.get("customer_id");
+  const search = searchParams.get("search")?.trim();
+  const pageParam = searchParams.get("page");
+  const limitParam = searchParams.get("limit");
+  const mode = searchParams.get("mode");
+
+  const limit = Math.min(
+    MAX_PAGE_LIMIT,
+    Math.max(1, Number(limitParam) || DEFAULT_PAGE_LIMIT)
+  );
+  const page = pageParam ? Math.max(1, Number(pageParam) || 1) : null;
+  const from = page ? (page - 1) * limit : 0;
+  const to = from + limit - 1;
+
+  const selectFields =
+    mode === "summary"
+      ? "id, order_number, status, priority, delivery_date, customers ( id, name )"
+      : `
+        id, order_number, customer_id, owner_id, track, status, current_stage_key,
+        priority, delivery_date, description, quoted_amount, deleted_at, created_at, created_by,
+        customers ( id, name, phone ),
+        owner:users!owner_id ( id, full_name ),
+        order_items ( id, name, status, track, current_stage_key ),
+        payment_ledger ( amount )
+      `;
 
   let query = supabase
     .from("orders")
-    .select(`
-      *,
-      customers ( id, name, phone ),
-      owner:users!owner_id ( id, full_name ),
-      order_items ( id, name, status, track, current_stage_key ),
-      payment_ledger ( amount )
-    `)
+    .select(selectFields, page ? { count: "exact" } : undefined)
     .is("deleted_at", null)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .range(from, to);
 
   if (status && status !== "all") {
     query = query.eq("status", status);
   }
-
-  if (customer_id) {
-    query = query.eq("customer_id", customer_id);
+  if (customerId) {
+    query = query.eq("customer_id", customerId);
+  }
+  if (search) {
+    query = query.ilike("order_number", `%${search}%`);
   }
 
-  const { data, error } = await query;
+  const { data, count, error } = await query;
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return internalErrorResponse("Orders GET", error);
   }
 
-  return NextResponse.json(data);
+  if (page !== null) {
+    return NextResponse.json({ data: data ?? [], count: count ?? 0, page, limit });
+  }
+
+  return NextResponse.json(data ?? []);
 }
 
 export async function POST(request: Request) {
-  const auth = await requireTreasuryAuth(false);
+  const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
   const { supabase, user, role } = auth;
 
@@ -68,7 +92,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return internalErrorResponse("Orders POST", error);
   }
 
   return NextResponse.json(data, { status: 201 });

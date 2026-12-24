@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
+import { getTodayIST } from "@/lib/date";
 
 export function DownloadFinancialsButton() {
   const [isExporting, setIsExporting] = useState(false);
@@ -21,7 +22,7 @@ export function DownloadFinancialsButton() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `full_financial_report_${new Date().toISOString().split("T")[0]}.csv`;
+      a.download = `full_financial_report_${getTodayIST()}.csv`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);

@@ -1,3 +1,5 @@
+import { getMonthRangeIST } from "@/lib/date";
+
 export interface RawWorker {
   id: string;
   name: string;
@@ -81,18 +83,7 @@ export function getMonthDateRange(monthParam?: string | null): {
   year: number;
   monthNum: number;
 } {
-  let month = monthParam?.trim() || "";
-  if (!/^\d{4}-\d{2}$/.test(month)) {
-    const now = new Date();
-    month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  }
-
-  const [year, monthNum] = month.split("-").map(Number);
-  const startDate = `${month}-01`;
-  const lastDay = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
-  const endDate = `${month}-${String(lastDay).padStart(2, "0")}`;
-
-  return { month, startDate, endDate, year, monthNum };
+  return getMonthRangeIST(monthParam);
 }
 
 /**

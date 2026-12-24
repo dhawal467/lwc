@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
+import { getTodayIST } from "@/lib/date";
 import {
   isUuid,
   isValidLedgerTransition,
@@ -101,7 +102,7 @@ export async function POST(request: Request) {
         p_receipt_url: v.receipt_url ?? null,
         p_logged_by: user.id,
         p_on_behalf_of_node_id: v.on_behalf_of_node_id ?? null,
-        p_entry_date: v.entry_date ?? new Date().toISOString().split("T")[0],
+        p_entry_date: v.entry_date ?? getTodayIST(),
       });
 
       if (error) {
@@ -158,9 +159,43 @@ export async function POST(request: Request) {
       );
     }
 
-    const txGroupId = crypto.randomUUID();
-    const entryDate = v.entry_date ?? new Date().toISOString().split("T")[0];
+    const entryDate = v.entry_date ?? getTodayIST();
+    const roundedKasar = Math.round(kasarAmount * 100) / 100;
 
+    if (roundedKasar > 0 && (v.ui_action === "money_in" || v.ui_action === "party_payment")) {
+      const { data: rpcResult, error: rpcErr } = await supabase.rpc(
+        "fm_rpc_log_settlement_with_kasar",
+        {
+          p_ui_action: v.ui_action,
+          p_from_node_id: v.from_node_id,
+          p_to_node_id: v.to_node_id,
+          p_amount: v.amount,
+          p_medium: v.medium,
+          p_company: v.company,
+          p_bill_type: v.bill_type,
+          p_description: v.description ?? null,
+          p_receipt_url: v.receipt_url ?? null,
+          p_on_behalf_of_node_id: v.on_behalf_of_node_id ?? null,
+          p_entry_date: entryDate,
+          p_kasar_amount: roundedKasar,
+        }
+      );
+
+      if (rpcErr) {
+        return NextResponse.json(
+          { error: `Failed to log settlement with Kasar: ${rpcErr.message}` },
+          { status: 400 }
+        );
+      }
+
+      const resultObj = (rpcResult ?? {}) as { id?: string; tx_group_id?: string };
+      return NextResponse.json(
+        { success: true, id: resultObj.id, tx_group_id: resultObj.tx_group_id },
+        { status: 201 }
+      );
+    }
+
+    const txGroupId = crypto.randomUUID();
     const { data: inserted, error } = await supabase
       .from("fm_ledger_entries")
       .insert({
@@ -184,38 +219,6 @@ export async function POST(request: Request) {
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
-    }
-
-    // Optional inline Kasar discount when settling party_payment or money_in
-    const roundedKasar = Math.round(kasarAmount * 100) / 100;
-    if (roundedKasar > 0 && (v.ui_action === "money_in" || v.ui_action === "party_payment")) {
-      const partyNodeId = v.ui_action === "money_in" ? v.from_node_id : v.to_node_id;
-      const actionKind = v.ui_action === "money_in" ? "client_kasar" : "vendor_kasar";
-      const { error: kasarError } = await supabase.rpc("fm_rpc_log_bill_or_kasar", {
-        p_action_kind: actionKind,
-        p_party_node_id: partyNodeId,
-        p_category_node_id: null,
-        p_amount: roundedKasar,
-        p_company: v.company,
-        p_bill_type: v.bill_type,
-        p_description: v.description ? `Kasar discount (${v.description})` : "Settlement Kasar discount",
-        p_receipt_url: null,
-        p_logged_by: user.id,
-        p_entry_date: entryDate,
-      });
-
-      if (kasarError) {
-        if (inserted?.id) {
-          await supabase
-            .from("fm_ledger_entries")
-            .update({ is_voided: true })
-            .eq("id", inserted.id);
-        }
-        return NextResponse.json(
-          { error: `Failed to log settlement Kasar: ${kasarError.message}` },
-          { status: 500 }
-        );
-      }
     }
 
     return NextResponse.json({ success: true, id: inserted?.id, tx_group_id: txGroupId }, { status: 201 });

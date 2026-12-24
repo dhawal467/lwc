@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
-import { useTreasuryOverview } from "@/hooks/useTreasury";
+import { useTreasuryAlertsCount } from "@/hooks/useTreasury";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { ADMIN_NAV_ITEMS, NAV_SECTIONS, isNavItemActive } from "@/lib/navigation";
 
@@ -44,10 +44,10 @@ export function Sidebar() {
   const router = useRouter();
   const supabase = createClient();
   const { isAdmin, userName, userRole } = useCurrentUser();
-  const { data: treasuryOverview } = useTreasuryOverview();
+  const { data: treasuryAlerts } = useTreasuryAlertsCount();
   const treasuryAlertCount =
-    (treasuryOverview?.alerts?.pendingApprovalCount || 0) +
-    (treasuryOverview?.alerts?.shortfallCount || 0);
+    (treasuryAlerts?.pendingApprovalCount || 0) +
+    (treasuryAlerts?.shortfallCount || 0);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();

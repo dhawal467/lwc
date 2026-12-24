@@ -243,10 +243,4 @@ export function sumDenominations(counts: {
   return Math.round((n500 * 500 + n200 * 200 + n100 * 100 + loose) * 100) / 100;
 }
 
-export function formatINR(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(Number(amount) || 0);
-}
+export { formatINR } from "@/lib/utils";

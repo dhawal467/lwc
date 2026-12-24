@@ -1,55 +1,50 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { recalculateOrderStatus } from "@/lib/fsm/engine";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export async function POST(
-  request: Request,
+  _request: Request,
   { params }: { params: { itemId: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
   try {
-    // 1. Fetch item
-    const { data: item, error: fetchError } = await supabase
+    const { data: item, error: fetchError } = await auth.supabase
       .from("order_items")
-      .select("*")
+      .select("id, order_id, status")
       .eq("id", params.itemId)
+      .is("deleted_at", null)
       .single();
 
     if (fetchError || !item) {
       return NextResponse.json({ error: "Item not found" }, { status: 404 });
     }
 
-    // 2. Toggle status
     let newStatus = item.status;
-    if (item.status === 'in_production') {
-      newStatus = 'on_hold';
-    } else if (item.status === 'on_hold') {
-      newStatus = 'in_production';
+    if (item.status === "in_production") {
+      newStatus = "on_hold";
+    } else if (item.status === "on_hold") {
+      newStatus = "in_production";
     } else {
-      return NextResponse.json({ error: "Item must be 'in_production' or 'on_hold' to toggle hold" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Item must be 'in_production' or 'on_hold' to toggle hold" },
+        { status: 400 }
+      );
     }
 
-    const { error: updateError } = await supabase
+    const { error: updateError } = await auth.supabase
       .from("order_items")
       .update({ status: newStatus })
-      .eq("id", params.itemId);
+      .eq("id", params.itemId)
+      .is("deleted_at", null);
 
-    if (updateError) {
-      return NextResponse.json({ error: updateError.message }, { status: 500 });
-    }
+    if (updateError) return internalErrorResponse("Item Hold POST", updateError);
 
-    // 3. Recalculate order status
-    await recalculateOrderStatus(item.order_id);
+    await recalculateOrderStatus(item.order_id, auth.user.id);
 
     return NextResponse.json({ status: newStatus });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (err) {
+    return internalErrorResponse("Item Hold POST", err);
   }
 }

@@ -6,6 +6,7 @@ import type {
   TreasuryEmiInput,
 } from "@/lib/treasury/calculations";
 import type { TreasuryCompanyTag } from "@/lib/treasury/types";
+import { getCurrentMonthIST } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,7 @@ export async function GET() {
   }
 
   const wallets = walletsRes.data ?? [];
-  const currentMonthPrefix = new Date().toISOString().slice(0, 7);
+  const currentMonthPrefix = getCurrentMonthIST();
 
   // Project short-term shortfall alerts across both company current banks
   const companyTags: TreasuryCompanyTag[] = ["laxmi_wood_craft", "laxmi_industries"];

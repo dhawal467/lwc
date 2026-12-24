@@ -1,33 +1,17 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { TRACK_A_STAGES, TRACK_B_STAGES } from "@/lib/fsm/tracks";
 import { NextResponse } from "next/server";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export async function POST(
-  request: Request,
+  _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
   const orderId = params.id;
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
+  const { user } = auth;
 
-  // 1. Authentication Check (Must be an authenticated user to initiate confirmation)
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  // 1b. Role check — admin or manager only
-  const { data: profile } = await supabase
-    .from("users")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-  if (profile?.role !== "admin" && profile?.role !== "manager") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  // Create service client tagged with the actor's ID for audit attribution
   const serviceSupabase = createServiceRoleClient(user.id);
 
   // 2. Fetch the order
@@ -106,8 +90,7 @@ export async function POST(
         current_stage: stages[0]
     });
 
-  } catch (error: any) {
-    console.error("FSM Transition Error:", error);
-    return NextResponse.json({ error: error.message || "Failed to confirm order" }, { status: 500 });
+  } catch (error) {
+    return internalErrorResponse("Confirm Order", error);
   }
 }

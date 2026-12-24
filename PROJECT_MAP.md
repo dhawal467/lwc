@@ -1,7 +1,7 @@
 # LWC Furniture Manufacturing: AI-First Architecture & System Cartography
 
 > **Single Source of Truth** for AI agents, engineering models, and developers working on the Laxmi Wood Craft (LWC) Workshop Operations & Enterprise Resource Platform.
-> Last Updated: 2026-11-23
+> Last Updated: 2026-12-25
 
 ---
 
@@ -12,8 +12,8 @@ LWC is a specialized production management and workshop execution system tailore
 ### Core Technology Stack
 - **Web Framework**: Next.js 14.2.35 (App Router, Server Components, Route Handlers)
 - **Runtime**: Node.js 20+ / Vercel Serverless Platform
-- **Database & Auth**: Supabase PostgreSQL 15+ (Row Level Security, Auth Cookies, Custom Audit Triggers)
-- **Object Storage**: Supabase Storage (Bucket: `design-files` for CAD/drawings, item renders, and QC verification photos)
+- **Database & Auth**: Supabase PostgreSQL 15+ (Row Level Security, Auth Cookies, Audit Triggers, Migrations `001`–`037`)
+- **Object Storage**: Supabase Storage (`qc-photos`, `design-files`, private `treasury-receipts` signed via `/api/treasury/receipt-url`)
 - **State Management & Data Fetching**: TanStack Query v5 (React Query with optimistic mutations and background invalidation)
 - **UI & Design System**: Tailwind CSS v3.4, Radix UI primitives (`@radix-ui/react-label`, `react-slot`, `react-switch`), Lucide Icons, Sonner Toasts
 - **Real-Time Notifications**: Telegram Bot API (HTML message templates with retry queue and audit logs) & WhatsApp Click-to-Chat deep links
@@ -98,14 +98,17 @@ flowchart TD
 | `src/components/layout/` | Application navigation, responsive sidebar, topbar, and mobile drawer nav | `Sidebar.tsx`, `Topbar.tsx`, `MobileNav.tsx` | `(dashboard)/layout.tsx` |
 | `src/components/ui/` | Reusable design system primitives (Button, Dialog, BottomSheet, CelebrationOverlay) | `button.tsx`, `dialog.tsx`, `bottom-sheet.tsx`, `CelebrationOverlay.tsx` | All application components |
 | `src/hooks/` | TanStack Query custom hooks encapsulating API fetch/mutate logic | `useOrders.ts`, `useOrderItems.ts`, `useKanban.ts`, `useWorkers.ts` | Presentation components |
+| `src/lib/auth/` | Canonical `requireWorkshopAuth` (`public.users.role` fallback) and `internalErrorResponse` | `api-auth.ts` | All API routes & `src/lib/treasury/api-auth.ts` |
+| `src/lib/date.ts` | Canonical `Asia/Kolkata` (`IST`) calendar helpers (`getTodayIST`, `getMonthRangeIST`) | `date.ts` | Attendance, Payroll, Dashboard stats, Treasury entries |
 | `src/lib/fsm/` | Finite State Machine engine enforcing stage progression, sanding, and sendbacks | `engine.ts`, `tracks.ts` | `/api/orders/[id]/advance`, `/api/order-items/[id]/advance`, `/api/qc` |
 | `src/lib/materials.ts` | Structured hardware & materials checklist JSON parser, serializer, and verification gate | `parseMaterialsChecklist`, `serializeMaterialsChecklist`, `hasUnverifiedMaterials` | `MaterialChecklistModal.tsx`, `OrderDetailView.tsx` |
-| `src/lib/payroll.ts` | Timezone-safe month date range calculation and artisan wage / cash advance settlement engine | `calculatePayroll`, `getMonthDateRange` | `/api/workers/payroll/route.ts`, `useWorkers.ts` |
-| `src/lib/notifications/`| Telegram notification orchestrator, HTML templates, delivery logger & WhatsApp URL builder | `send.ts`, `telegram.ts`, `templates.ts` | `src/lib/events.ts`, `OrderDetailView.tsx` |
+| `src/lib/payroll.ts` | IST-aligned month date range calculation and artisan wage / cash advance settlement engine | `calculatePayroll`, `getMonthDateRange` | `/api/workers/payroll/route.ts`, `useWorkers.ts` |
+| `src/lib/notifications/`| Telegram orchestrator, HTML templates, queue retry processor & WhatsApp URL builder | `send.ts`, `retry.ts`, `telegram.ts`, `templates.ts` | `src/lib/events.ts`, `/api/cron/notifications-retry` |
+| `src/lib/security/` | Mass-assignment sanitizers, CSV injection guard, CSP headers, upload/URL validators | `orders.ts`, `csv.ts`, `headers.mjs`, `uploads.ts` | API routes, `next.config.mjs`, `src/lib/upload.ts` |
 | `src/lib/supabase/` | SSR, client, server, and service-role Supabase clients with actor attribution | `client.ts`, `server.ts`, `service.ts`, `middleware.ts` | API routes, middleware, FSM engine |
-| `src/lib/design-constants.ts` | Immutable stage colors, stage labels with icons, and status badges | `STAGE_COLORS`, `STAGE_LABELS`, `STATUS_CONFIG` | UI cards, Kanban headers, Telegram templates |
-| `supabase/migrations/` | 31 sequential SQL migrations defining schema, constraints, triggers, RLS, and B-tree indexes | `001_users_and_auth.sql` through `031_performance_indexes.sql` | Supabase Postgres DB |
-| `tests/unit/` | Vitest unit test suite (70 tests) covering FSM gates, notifications, payroll, materials, and QR | `fsm.test.ts`, `notifications.test.ts`, `payroll.test.ts`, `materials.test.ts`, `qr-print.test.ts` | CI quality gate, developer verification |
+| `src/lib/design-constants.ts` | Stage colors, stage labels, block reason metadata, and status badges | `STAGE_COLORS`, `STAGE_LABELS`, `BLOCK_REASON_META`, `STATUS_CONFIG` | UI cards, Kanban, QuickCaptureFAB, Telegram templates |
+| `supabase/migrations/` | 37 sequential SQL migrations spanning core FSM, Payroll, Treasury (`033`–`035`), Hardening (`036`–`037`) | `001_users_and_auth.sql` through `037_platform_hardening_and_receipts.sql` | Supabase Postgres DB |
+| `tests/` | Vitest unit suites + opt-in Postgres RLS integration suite | `tests/unit/*.test.ts`, `tests/integration/supabase-rls.test.ts` | CI quality gate, developer verification |
 | `types/` | Central TypeScript interfaces and domain type contracts | `index.ts` | Entire codebase |
 
 ---
@@ -471,6 +474,7 @@ erDiagram
 | `TELEGRAM_BOT_TOKEN` | Private (Server-only) | Optional | Telegram Bot API Token from @BotFather for push notifications |
 | `TELEGRAM_CHAT_ID` | Private (Server-only) | Optional | Target Telegram Group / Channel ID for factory alerts |
 | `NEXT_PUBLIC_APP_URL` | Public (Client & Server) | Optional | Canonical deployed web URL (e.g. `https://lwc-chi.vercel.app`) for deep links |
+| `CRON_SECRET` | Private (Server-only) | Optional | Bearer secret authenticating `GET /api/cron/notifications-retry` (`timingSafeEqual`) |
 
 ---
 
@@ -483,11 +487,11 @@ npm install
 # Run local development server
 npm run dev
 
-# Run automated unit test suite (70 tests across 5 suites)
+# Run automated unit test suite
 npm test
 
-# Run Vitest in watch mode
-npm run test:watch
+# Run optional live Supabase RLS/migration integration suite
+$env:RUN_DB_INTEGRATION="1"; npm test tests/integration/supabase-rls.test.ts
 
 # Run type checking across entire codebase
 npx tsc --noEmit

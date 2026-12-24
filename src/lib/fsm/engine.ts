@@ -1,7 +1,43 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { STAGE_CONFIG, StageKey, TRACK_A_STAGES, TRACK_B_STAGES } from "@/lib/fsm/tracks";
 import { logOrderEvent } from "@/lib/events";
+
+interface FsmStageRow {
+  id: string;
+  stage_key: string;
+  status: string;
+  sequence_position: number;
+  sanding_complete: boolean;
+  started_at: string | null;
+  order_item_id: string | null;
+}
+
+async function assertStageReady(
+  supabase: ReturnType<typeof createServiceRoleClient>,
+  currentStage: FsmStageRow
+): Promise<void> {
+  const stageKey = currentStage.stage_key as StageKey;
+
+  if (STAGE_CONFIG[stageKey]?.requiresSanding && !currentStage.sanding_complete) {
+    throw new Error("Sanding must be marked complete");
+  }
+
+  if (stageKey === "qc_check") {
+    let qcQuery = supabase
+      .from("qc_checks")
+      .select("id")
+      .eq("order_stage_id", currentStage.id)
+      .eq("passed", true);
+    if (currentStage.started_at) {
+      qcQuery = qcQuery.gte("checked_at", currentStage.started_at);
+    }
+    const { data: qcChecks, error: qcError } = await qcQuery.limit(1);
+
+    if (qcError || !qcChecks || qcChecks.length === 0) {
+      throw new Error("QC must be passed first");
+    }
+  }
+}
 
 export async function advanceStage(orderId: string, actorId?: string) {
   const supabase = createServiceRoleClient(actorId);
@@ -17,38 +53,19 @@ export async function advanceStage(orderId: string, actorId?: string) {
     throw new Error(`Order not found: ${orderError?.message || ''}`);
   }
 
-  const currentStage = order.order_stages.find((s: any) => s.status === 'in_progress');
+  const orderStages = (order.order_stages ?? []) as FsmStageRow[];
+  const currentStage = orderStages.find((s) => s.status === "in_progress");
   if (!currentStage) {
     throw new Error("No active stage found for order");
   }
 
   const stageKey = currentStage.stage_key as StageKey;
-  const allowedStatus = stageKey === 'dispatch' ? ['in_production', 'dispatched'] : ['in_production'];
+  const allowedStatus = stageKey === "dispatch" ? ["in_production", "dispatched"] : ["in_production"];
   if (!allowedStatus.includes(order.status)) {
     throw new Error(`Order must be in_production to advance. Current status: ${order.status}`);
   }
 
-  // 2. Guard: Sanding check
-  if (STAGE_CONFIG[stageKey]?.requiresSanding && !currentStage.sanding_complete) {
-    throw new Error("Sanding must be marked complete");
-  }
-
-  // 3. Guard: QC check (must belong to current active attempt)
-  if (stageKey === 'qc_check') {
-    let qcQuery = supabase
-      .from("qc_checks")
-      .select("*")
-      .eq("order_stage_id", currentStage.id)
-      .eq("passed", true);
-    if (currentStage.started_at) {
-      qcQuery = qcQuery.gte("checked_at", currentStage.started_at);
-    }
-    const { data: qcChecks, error: qcError } = await qcQuery.limit(1);
-
-    if (qcError || !qcChecks || qcChecks.length === 0) {
-      throw new Error("QC must be passed first");
-    }
-  }
+  await assertStageReady(supabase, currentStage);
 
   // 4. Transition: Update current stage with optimistic concurrency control
   const { data: updatedCurrent, error: completeError } = await supabase
@@ -67,9 +84,9 @@ export async function advanceStage(orderId: string, actorId?: string) {
   }
 
   // 5. Find Next Stage
-  const nextStages = order.order_stages
-    .filter((s: any) => s.sequence_position > currentStage.sequence_position)
-    .sort((a: any, b: any) => a.sequence_position - b.sequence_position);
+  const nextStages = orderStages
+    .filter((s) => s.sequence_position > currentStage.sequence_position)
+    .sort((a, b) => a.sequence_position - b.sequence_position);
 
   const nextStage = nextStages[0];
 
@@ -128,13 +145,14 @@ export async function sendBackToStage(orderId: string, targetStageKey: string, a
     throw new Error(`Order must be in_production to send back. Current status: ${order.status}`);
   }
 
-  const currentStage = order.order_stages.find((s: any) => s.status === 'in_progress');
+  const orderStages = (order.order_stages ?? []) as FsmStageRow[];
+  const currentStage = orderStages.find((s) => s.status === 'in_progress');
   if (!currentStage) {
     throw new Error("No active stage found for order");
   }
 
   // Find target stage row and validate strictly backward transition
-  const targetStage = order.order_stages.find((s: any) => s.stage_key === targetStageKey);
+  const targetStage = orderStages.find((s) => s.stage_key === targetStageKey);
   if (!targetStage) {
     throw new Error(`Target stage ${targetStageKey} not found for this order`);
   }
@@ -311,40 +329,22 @@ export async function advanceOrderItemStage(itemId: string, actorId?: string) {
   }
 
   // Filter stages by order_item_id to ensure we only look at this item's stages
-  const itemStages = item.order_stages.filter((s: any) => s.order_item_id === itemId);
+  const itemStages = ((item.order_stages ?? []) as FsmStageRow[]).filter(
+    (s) => s.order_item_id === itemId
+  );
 
-  const currentStage = itemStages.find((s: any) => s.status === 'in_progress');
+  const currentStage = itemStages.find((s) => s.status === "in_progress");
   if (!currentStage) {
     throw new Error("No active stage found for order item");
   }
 
   const stageKey = currentStage.stage_key as StageKey;
-  const allowedItemStatus = stageKey === 'dispatch' ? ['in_production', 'dispatched'] : ['in_production'];
+  const allowedItemStatus = stageKey === "dispatch" ? ["in_production", "dispatched"] : ["in_production"];
   if (!allowedItemStatus.includes(item.status)) {
     throw new Error(`Item must be in_production to advance. Current status: ${item.status}`);
   }
 
-  // 2. Guard: Sanding check
-  if (STAGE_CONFIG[stageKey]?.requiresSanding && !currentStage.sanding_complete) {
-    throw new Error("Sanding must be marked complete");
-  }
-
-  // 3. Guard: QC check (must belong to current active attempt)
-  if (stageKey === 'qc_check') {
-    let qcQuery = supabase
-      .from("qc_checks")
-      .select("*")
-      .eq("order_stage_id", currentStage.id)
-      .eq("passed", true);
-    if (currentStage.started_at) {
-      qcQuery = qcQuery.gte("checked_at", currentStage.started_at);
-    }
-    const { data: qcChecks, error: qcError } = await qcQuery.limit(1);
-
-    if (qcError || !qcChecks || qcChecks.length === 0) {
-      throw new Error("QC must be passed first");
-    }
-  }
+  await assertStageReady(supabase, currentStage);
 
   // 4. Transition: Update current stage with optimistic concurrency control
   const { data: updatedCurrent, error: completeError } = await supabase
@@ -364,8 +364,8 @@ export async function advanceOrderItemStage(itemId: string, actorId?: string) {
 
   // 5. Find Next Stage
   const nextStages = itemStages
-    .filter((s: any) => s.sequence_position > currentStage.sequence_position)
-    .sort((a: any, b: any) => a.sequence_position - b.sequence_position);
+    .filter((s) => s.sequence_position > currentStage.sequence_position)
+    .sort((a, b) => a.sequence_position - b.sequence_position);
 
   const nextStage = nextStages[0];
 
@@ -489,9 +489,11 @@ export async function demoteOrderItemStage(itemId: string, actorId?: string) {
   }
 
   // 3. Filter to this item's stages
-  const itemStages = item.order_stages.filter((s: any) => s.order_item_id === itemId);
+  const itemStages = ((item.order_stages ?? []) as FsmStageRow[]).filter(
+    (s) => s.order_item_id === itemId
+  );
 
-  const currentStage = itemStages.find((s: any) => s.status === 'in_progress');
+  const currentStage = itemStages.find((s) => s.status === 'in_progress');
   if (!currentStage) {
     throw new Error("No active (in_progress) stage found for order item");
   }
@@ -517,7 +519,7 @@ export async function demoteOrderItemStage(itemId: string, actorId?: string) {
   }
 
   // 6. Find and re-activate previous stage row
-  const previousStageRow = itemStages.find((s: any) => s.stage_key === previousStageKey);
+  const previousStageRow = itemStages.find((s) => s.stage_key === previousStageKey);
   if (!previousStageRow) {
     throw new Error(`Previous stage row not found for key: ${previousStageKey}`);
   }
@@ -592,16 +594,18 @@ export async function sendBackOrderItemToStage(
   }
 
   // 4. Filter itemStages to order_item_id === itemId
-  const itemStages = item.order_stages.filter((s: any) => s.order_item_id === itemId);
+  const itemStages = ((item.order_stages ?? []) as FsmStageRow[]).filter(
+    (s) => s.order_item_id === itemId
+  );
 
   // 5. Find active currentStage (status === 'in_progress'). Throw if none
-  const currentStage = itemStages.find((s: any) => s.status === 'in_progress');
+  const currentStage = itemStages.find((s) => s.status === 'in_progress');
   if (!currentStage) {
     throw new Error("No active stage found for order item");
   }
 
   // 6. Find targetStageRow (stage_key === targetStageKey). Throw if not found
-  const targetStageRow = itemStages.find((s: any) => s.stage_key === targetStageKey);
+  const targetStageRow = itemStages.find((s) => s.stage_key === targetStageKey);
   if (!targetStageRow) {
     throw new Error(`Target stage ${targetStageKey} not found for this order item`);
   }

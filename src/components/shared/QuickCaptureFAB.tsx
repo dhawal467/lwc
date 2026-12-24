@@ -14,18 +14,14 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BLOCK_REASON_META } from "@/lib/design-constants";
+import { getTodayIST } from "@/lib/date";
 import { OrderQuickSearch, SearchResult } from "@/components/shared/OrderQuickSearch";
 import { Button } from "@/components/ui/button";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 
 // ── Shared constants ──────────────────────────────────────────
-const BLOCK_REASONS: Record<string, { label: string; icon: string }> = {
-  material_pending:  { label: "Material Pending",   icon: "📦" },
-  customer_approval: { label: "Customer Approval",  icon: "👤" },
-  worker_unavailable:{ label: "Worker Unavailable", icon: "🔧" },
-  payment_pending:   { label: "Payment Pending",    icon: "💰" },
-  machine_issue:     { label: "Machine Issue",      icon: "⚙️" },
-  other:             { label: "Other",              icon: "❓" },
-};
+const BLOCK_REASONS = BLOCK_REASON_META;
 
 const PAYMENT_TYPES = [
   { id: "advance",  label: "Advance" },
@@ -85,35 +81,25 @@ export function QuickCaptureFAB() {
 
   return (
     <>
-      {/* Backdrop */}
-      {activeAction && (
-        <div
-          className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm animate-in fade-in duration-150"
-          onClick={handleClose}
-          aria-hidden
-        />
-      )}
-
-      {/* Modal / bottom-sheet */}
-      {activeAction && (
-        <div
-          className="fixed bottom-0 left-0 right-0 z-[70] lg:bottom-auto lg:top-1/2 lg:left-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2 lg:max-w-md lg:w-full animate-in slide-in-from-bottom-4 lg:zoom-in-95 duration-200"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="bg-surface rounded-t-3xl lg:rounded-2xl border border-border shadow-2xl">
-            {activeAction === "note"    && <NoteFlow    onClose={handleClose} />}
-            {activeAction === "block"   && <BlockFlow   onClose={handleClose} />}
-            {activeAction === "payment" && <PaymentFlow onClose={handleClose} />}
-            {activeAction === "photo"   && <PhotoPlaceholder onClose={handleClose} />}
-          </div>
-        </div>
-      )}
-
-      {/* FAB cluster */}
-      <div
-        ref={containerRef}
-        className="fixed bottom-20 right-4 z-50 lg:bottom-6 lg:right-6 flex flex-col items-end gap-3"
+      <BottomSheet
+        open={activeAction !== null}
+        onOpenChange={(open) => {
+          if (!open) handleClose();
+        }}
+        className="max-w-md"
       >
+        {activeAction === "note" && <NoteFlow onClose={handleClose} />}
+        {activeAction === "block" && <BlockFlow onClose={handleClose} />}
+        {activeAction === "payment" && <PaymentFlow onClose={handleClose} />}
+        {activeAction === "photo" && <PhotoPlaceholder onClose={handleClose} />}
+      </BottomSheet>
+
+      {/* FAB cluster (hidden when modal/sheet is open) */}
+      {activeAction === null && (
+        <div
+          ref={containerRef}
+          className="fixed bottom-20 right-4 z-50 lg:bottom-6 lg:right-6 flex flex-col items-end gap-3"
+        >
         {/* Fan-out action buttons */}
         {ACTIONS.map((action, i) => {
           const Icon = action.icon;
@@ -154,7 +140,8 @@ export function QuickCaptureFAB() {
         >
           <Plus className={cn("w-7 h-7 transition-transform duration-300", expanded ? "rotate-45" : "rotate-0")} />
         </button>
-      </div>
+        </div>
+      )}
     </>
   );
 }
@@ -174,7 +161,7 @@ function ModalHeader({
   onBack?: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between px-5 pt-5 pb-0">
+    <div className="flex items-center justify-between pb-1">
       <div className="flex items-center gap-2">
         {onBack && (
           <button onClick={onBack} className="text-text-muted hover:text-text-primary transition-colors">
@@ -255,7 +242,7 @@ function NoteFlow({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="p-5 space-y-4">
+    <div className="space-y-4">
       <ModalHeader
         icon={StickyNote} iconClass="text-sky-500" title="Quick Note"
         onClose={onClose}
@@ -264,7 +251,7 @@ function NoteFlow({ onClose }: { onClose: () => void }) {
       <Toast toast={toast} />
 
       {step === "search" && (
-        <div className="space-y-3">
+        <div className="space-y-3 min-h-[300px]">
           <p className="text-sm text-text-secondary">Select an order to attach this note to:</p>
           <OrderQuickSearch onSelect={(o) => { setOrder(o); setStep("write"); }} />
         </div>
@@ -332,7 +319,7 @@ function BlockFlow({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="p-5 space-y-4">
+    <div className="space-y-4">
       <ModalHeader
         icon={Ban} iconClass="text-amber-500" title="Block Item"
         onClose={onClose}
@@ -341,7 +328,7 @@ function BlockFlow({ onClose }: { onClose: () => void }) {
       <Toast toast={toast} />
 
       {step === "search" && (
-        <div className="space-y-3">
+        <div className="space-y-3 min-h-[300px]">
           <p className="text-sm text-text-secondary">Select an order and item to block:</p>
           <OrderQuickSearch onSelect={handleOrderSelect} showItems />
         </div>
@@ -415,7 +402,7 @@ function PaymentFlow({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     if (!order || !amount || Number(amount) <= 0) return;
     setIsSubmitting(true);
-    const today = new Date().toISOString().split("T")[0];
+    const today = getTodayIST();
     try {
       const res = await fetch(`/api/orders/${order.id}/payments`, {
         method: "POST",
@@ -437,7 +424,7 @@ function PaymentFlow({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="p-5 space-y-4">
+    <div className="space-y-4">
       <ModalHeader
         icon={BadgeDollarSign} iconClass="text-emerald-500" title="Log Payment"
         onClose={onClose}
@@ -446,7 +433,7 @@ function PaymentFlow({ onClose }: { onClose: () => void }) {
       <Toast toast={toast} />
 
       {step === "search" && (
-        <div className="space-y-3">
+        <div className="space-y-3 min-h-[300px]">
           <p className="text-sm text-text-secondary">Select an order to record a payment for:</p>
           <OrderQuickSearch onSelect={(o) => { setOrder(o); setStep("amount"); }} />
         </div>
@@ -506,7 +493,7 @@ function PaymentFlow({ onClose }: { onClose: () => void }) {
 // ── Photo Placeholder ─────────────────────────────────────────
 function PhotoPlaceholder({ onClose }: { onClose: () => void }) {
   return (
-    <div className="p-5 space-y-4">
+    <div className="space-y-4">
       <ModalHeader icon={Camera} iconClass="text-violet-500" title="Add Photo" onClose={onClose} />
       <div className="py-8 text-center space-y-3">
         <div className="w-14 h-14 rounded-full bg-violet-500/10 flex items-center justify-center mx-auto border border-violet-500/20">

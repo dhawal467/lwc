@@ -278,5 +278,31 @@ describe("Treasury Domain Invariants & Calculators", () => {
         }).ok
       ).toBe(true);
     });
+
+    it("rejects javascript: or unsafe receipt_url values and accepts private storage:// paths", () => {
+      const badReceipt = validateCreateEntryPayload({
+        ui_action: "spot_expense",
+        from_node_id: "11111111-1111-1111-1111-111111111111",
+        to_node_id: "22222222-2222-2222-2222-222222222222",
+        amount: 850,
+        medium: "cash",
+        company: "laxmi_wood_craft",
+        bill_type: "kaccha_cash",
+        receipt_url: "javascript:alert(1)",
+      });
+      expect(badReceipt.ok).toBe(false);
+
+      const okReceipt = validateCreateEntryPayload({
+        ui_action: "spot_expense",
+        from_node_id: "11111111-1111-1111-1111-111111111111",
+        to_node_id: "22222222-2222-2222-2222-222222222222",
+        amount: 850,
+        medium: "cash",
+        company: "laxmi_wood_craft",
+        bill_type: "kaccha_cash",
+        receipt_url: "storage://treasury-receipts/2026-12-25/bill.webp",
+      });
+      expect(okReceipt.ok).toBe(true);
+    });
   });
 });

@@ -1,35 +1,28 @@
 # Laxmi Wood Craft (LWC) — Workshop Operations Platform
 
-> Cloud-native ERP & factory floor execution system for bespoke furniture manufacturing, dual-track production lifecycles, artisan payroll reconciliation, and stage-gated quality control.
+> Cloud-native ERP & factory floor execution system for bespoke furniture manufacturing, dual-track production lifecycles, artisan payroll reconciliation, Dual-Entity Treasury accounting, and stage-gated quality control.
 
 ---
 
 ## 🏗️ Architecture & Overview
 
-LWC orchestrates bespoke furniture manufacturing from customer design handoff to dispatch. The system enforces strict quality standards at the machine level, manages artisan shifts and advances, and alerts workshop supervisors and clients in real time.
-
-For an exhaustive architectural deep dive, entity relationship diagrams, and non-negotiable system invariants, see [**`PROJECT_MAP.md`**](./PROJECT_MAP.md).
+LWC orchestrates bespoke furniture manufacturing from customer design handoff to dispatch alongside double-entry workshop treasury accounting. For full architecture diagrams and system invariants, see [**`PROJECT_MAP.md`**](./PROJECT_MAP.md).
 
 ### Core Capabilities
 
-- **Dual-Track Finite State Machine (FSM)**:
-  - **Track A (Solid Wood)**: `cad` ➔ `woodwork` ➔ `sanding` ➔ `polish` ➔ `packing`
-  - **Track B (Upholstered)**: `cad` ➔ `woodwork` ➔ `sanding` ➔ `polish` ➔ `upholstery` ➔ `packing`
-  - **Sanding Guard**: Enforces sanding verification before woodwork can advance to polish.
-  - **Quality Control Gate**: Mandatory checklist and proof photo upload before advancing to packing/dispatch, with automatic rollback loops on failure (`sendBackOrderItemToStage`).
-- **Artisan Wage & Cash Advance Settlement Ledger** (`/dashboard/workers/payroll`):
-  - Calculates daily artisan wages based on shift multipliers (0x, 1x, 1.5x OT, 2x Double).
-  - Automatically reconciles cash advances and calculates net payable and carryover balances.
-  - Dual responsive interface: 7-column desktop table and 44px touch-friendly mobile cards.
-- **Physical Job Card QR Scan-to-Advance** (`/print/items/[itemId]`):
-  - Thermal / A4 printable production sheets with high-contrast vector QR code.
-  - Camera scanning deep-links directly into the item view, auto-scrolling and highlighting the target card.
-- **Customer Dispatch WhatsApp Alerts**:
-  - One-click sanitized WhatsApp deep links (`wa.me`) for dispatch and milestone notifications with automated phone normalization (`+91`).
-- **Structured Hardware & Materials Checklist**:
-  - Gated hardware checklist verifying handles, hinges, and materials before stage advance to polish.
-- **Telegram Notification Hub**:
-  - Factory-floor alerts via Telegram Bot API with HTML templating and transactional retry queue.
+- **Dual-Track Finite State Machine (FSM)** (`src/lib/fsm/tracks.ts`):
+  - **Track A (Solid Wood)**: `carpentry` ➔ `polish` ➔ `qc_check` ➔ `dispatch`
+  - **Track B (Upholstered)**: `frame_making` ➔ `polish` ➔ `upholstery` ➔ `qc_check` ➔ `dispatch`
+  - **Sanding Guard**: Enforces `sanding_complete === true` on `carpentry` and `frame_making` before advancement.
+  - **Quality Control Gate**: Mandatory checklist and photo proof (`qc-photos` bucket) before advancing past `qc_check`, with remediation loops on failure (`sendBackToStage` / `sendBackOrderItemToStage` / `demoteOrderItemStage`).
+- **Dual-Entity Double-Entry Treasury (`/dashboard/treasury`)**:
+  - Tracks wallets, Office Tijori (`SAFE_TIJORI`), company banks (`BANK_LWC`, `BANK_LI`), Client/Vendor/Karigar Khata, PDC/EMI cash timeline, physical cash reconciliation, and private bill receipt proofs (`treasury-receipts` signed URLs).
+- **Artisan Wage & Cash Advance Settlement Ledger (`/dashboard/workers/payroll`)**:
+  - IST-safe (`Asia/Kolkata`) calendar window aggregation (`worker_attendance_all` + `worker_advances`), frozen monthly snapshots, and atomic Treasury payroll bridges.
+- **Physical Job Card QR Scan-to-Advance (`/print/items/[itemId]`)**:
+  - Printable QR job cards deep-linking directly into `/dashboard/orders/[id]?item=[itemId]`.
+- **Telegram Notification Hub & Retry Queue (`/dashboard/admin/logs`)**:
+  - HTML-escaped Telegram alerts with queued failure retry (`GET /api/cron/notifications-retry`) and Admin delivery console.
 
 ---
 
@@ -37,11 +30,11 @@ For an exhaustive architectural deep dive, entity relationship diagrams, and non
 
 - **Framework**: [Next.js 14.2](https://nextjs.org/) (App Router, Server Components, Route Handlers)
 - **Language**: TypeScript 5 (Strict Mode)
-- **Database & Auth**: [Supabase](https://supabase.com/) PostgreSQL 15+ (Row Level Security, Cookie Auth, Audit Triggers)
-- **Object Storage**: Supabase Storage (`design-files` bucket)
-- **State & Data Fetching**: TanStack Query v5 (Optimistic mutations & invalidation)
+- **Database & Auth**: [Supabase](https://supabase.com/) PostgreSQL 15+ (Migrations `001`–`037`, RLS, `public.get_role()`, Audit Triggers)
+- **Object Storage**: Supabase Storage (`qc-photos`, `design-files`, private `treasury-receipts`)
+- **State & Data Fetching**: TanStack Query v5
 - **Styling**: Tailwind CSS v3.4, Radix UI Primitives, Lucide Icons, Sonner Toasts
-- **Testing**: Vitest v2.1.9, JSDOM, Testing Library
+- **Testing**: Vitest v2.1.9 (unit suites + opt-in Postgres integration suite)
 - **CI/CD**: GitHub Actions (`.github/workflows/ci.yml`), Vercel Edge Platform
 
 ---
@@ -51,7 +44,7 @@ For an exhaustive architectural deep dive, entity relationship diagrams, and non
 ### 1. Prerequisites
 - **Node.js**: v20.x or higher
 - **npm**: v10.x or higher
-- A Supabase project with database migrations applied
+- A Supabase project with migrations `001`–`037` applied
 
 ### 2. Installation
 ```bash
@@ -61,7 +54,7 @@ npm install
 ```
 
 ### 3. Environment Configuration
-Create a `.env.local` file in the project root:
+Create `.env.local` in the project root (see `.env.example`):
 
 ```env
 # Supabase Configuration
@@ -69,40 +62,39 @@ NEXT_PUBLIC_SUPABASE_URL="https://your-project.supabase.co"
 NEXT_PUBLIC_SUPABASE_ANON_KEY="your-anon-key"
 SUPABASE_SERVICE_ROLE_KEY="your-service-role-key"
 
-# Application URL (for QR code and deep-link generation)
+# Application URL (for QR codes & Telegram deep links)
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 
-# Optional: Telegram Notifications
+# Telegram Notifications & Cron Retry Worker
 TELEGRAM_BOT_TOKEN="your-bot-token"
 TELEGRAM_CHAT_ID="your-chat-id"
+CRON_SECRET="your-random-cron-secret"
 ```
 
-### 4. Running the Development Server
+### 4. Running Locally
 ```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
 ## 🧪 Verification & Testing
 
-The repository maintains an automated unit and integration test suite (70 tests):
-
 ```bash
-# Run Vitest test suite
-npm test
-
-# Run Vitest in watch mode
-npm run test:watch
-
-# TypeScript compiler validation
+# TypeScript validation
 npx tsc --noEmit
 
 # ESLint check
 npm run lint
 
-# Production Next.js build
+# Run automated unit tests (runs all specs under tests/unit/)
+npm test
+
+# Optional: Run live Supabase migration/RLS integration specs
+RUN_DB_INTEGRATION=1 npm test tests/integration/supabase-rls.test.ts
+
+# Production build
 npm run build
 ```
 
@@ -110,7 +102,7 @@ npm run build
 
 ## 🔄 Git Synchronization Protocol
 
-To ensure `main` and `dev` branches remain strictly synchronized and credential-verified, direct `git commit` and `git push` are discouraged. Always synchronize using the project script:
+Always synchronize `main` and `dev` using the preflight-checked PowerShell sync script:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\sync-git.ps1 "feat: your commit message"

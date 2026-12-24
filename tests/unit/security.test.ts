@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { csvCell } from "@/lib/security/csv";
 import { buildSecurityHeaders } from "@/lib/security/headers";
 import { pickCreateOrderFields } from "@/lib/security/orders";
+import { isSafeStorageOrHttpsUrl, validateImageFile } from "@/lib/security/uploads";
 import { isValidLedgerTransition } from "@/lib/treasury/validators";
 import {
   advanceOrderItemStage,
@@ -16,6 +17,13 @@ import { POST as orderAdvancePost } from "@/app/api/orders/[id]/advance/route";
 import { POST as orderSendbackPost } from "@/app/api/orders/[id]/sendback/route";
 import { POST as itemAdvancePost } from "@/app/api/order-items/[itemId]/advance/route";
 import { PATCH as orderPatch } from "@/app/api/orders/[id]/route";
+import { POST as workersPost } from "@/app/api/workers/route";
+import { PATCH as workerPatch } from "@/app/api/workers/[id]/route";
+import { GET as financeOutstandingGet } from "@/app/api/finance/outstanding/route";
+import { POST as orderItemsPost } from "@/app/api/orders/[id]/items/route";
+import { POST as orderHoldPost } from "@/app/api/orders/[id]/hold/route";
+import { PATCH as orderPriorityPatch } from "@/app/api/orders/[id]/priority/route";
+import { internalErrorResponse } from "@/lib/auth/api-auth";
 
 vi.mock("@/lib/supabase/service", () => ({
   createServiceRoleClient: vi.fn(),
@@ -50,7 +58,7 @@ describe("Security Hardening Regression Suite", () => {
   });
 
   describe("HTTP Security Headers", () => {
-    it("emits anti-clickjacking, nosniff, CSP frame-ancestors, and HSTS headers", () => {
+    it("emits anti-clickjacking, nosniff, CSP frame-ancestors, HSTS, and blocks unsafe-eval", () => {
       const headers = buildSecurityHeaders();
       const map = Object.fromEntries(headers.map((h) => [h.key, h.value]));
 
@@ -59,6 +67,7 @@ describe("Security Hardening Regression Suite", () => {
       expect(map["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
       expect(map["Strict-Transport-Security"]).toContain("max-age=31536000");
       expect(map["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
+      expect(map["Content-Security-Policy"]).not.toContain("'unsafe-eval'");
     });
   });
 
@@ -274,6 +283,206 @@ describe("Security Hardening Regression Suite", () => {
       expect(sql).toContain("approved_at IS NULL");
       expect(sql).toContain("fm_rpc_settle_payroll_atomic");
       expect(sql).toContain("FOR DELETE TO authenticated");
+    });
+  });
+
+  describe("Upload MIME/Size & Safe URL Guards (SEC-03)", () => {
+    it("enforces 5MB ceiling and allows only safe image MIME types", () => {
+      expect(validateImageFile({ size: 1024, type: "image/webp" })).toEqual({ ok: true });
+      expect(validateImageFile({ size: 2048, type: "image/heic" })).toEqual({ ok: true });
+      expect(validateImageFile({ size: 6 * 1024 * 1024, type: "image/jpeg" }).ok).toBe(false);
+      expect(validateImageFile({ size: 1024, type: "text/html" }).ok).toBe(false);
+      expect(validateImageFile({ size: 0, type: "image/png" }).ok).toBe(false);
+    });
+
+    it("rejects javascript:/data:/protocol-relative URLs and accepts https and storage keys", () => {
+      expect(isSafeStorageOrHttpsUrl("https://cdn.example.com/qc/photo.webp")).toBe(true);
+      expect(isSafeStorageOrHttpsUrl("storage://treasury-receipts/2026/bill-1.webp")).toBe(true);
+      expect(isSafeStorageOrHttpsUrl("2026/bill-1.webp")).toBe(true);
+      expect(isSafeStorageOrHttpsUrl("javascript:alert(1)")).toBe(false);
+      expect(isSafeStorageOrHttpsUrl("data:text/html,<script>alert(1)</script>")).toBe(false);
+      expect(isSafeStorageOrHttpsUrl("//evil.example/x.png")).toBe(false);
+      expect(isSafeStorageOrHttpsUrl("../secret.png")).toBe(false);
+    });
+  });
+
+  describe("Wave 2 Auth Uniformity, BUG-08 Role Fallback & Input Guards", () => {
+    it("blocks managers from POST /api/workers and supports DB role fallback on workers/[id] & finance/outstanding", async () => {
+      const makeProfileFallbackClient = (dbRole: string) => ({
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "user-1", app_metadata: {} } },
+            error: null,
+          }),
+        },
+        from: vi.fn((table: string) => {
+          if (table === "users") {
+            return {
+              select: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  single: vi.fn().mockResolvedValue({ data: { role: dbRole }, error: null }),
+                })),
+              })),
+            };
+          }
+          if (table === "workers") {
+            return {
+              update: vi.fn(() => ({
+                eq: vi.fn(() => ({
+                  select: vi.fn(() => ({
+                    single: vi.fn().mockResolvedValue({
+                      data: { id: "w-1", name: "Ramesh", active: false },
+                      error: null,
+                    }),
+                  })),
+                })),
+              })),
+            };
+          }
+          if (table === "order_financials") {
+            return {
+              select: vi.fn().mockResolvedValue({ data: [], error: null }),
+            };
+          }
+          return {};
+        }),
+      });
+
+      // Manager blocked on POST /api/workers
+      (createClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+        makeProfileFallbackClient("manager")
+      );
+      const rWorkerCreateMgr = await workersPost(
+        new Request("http://localhost/api/workers", {
+          method: "POST",
+          body: JSON.stringify({ name: "Test Artisan", department: "Carpentry" }),
+        })
+      );
+      expect(rWorkerCreateMgr.status).toBe(403);
+
+      // Admin resolved strictly from public.users succeeds on PATCH /api/workers/[id] & GET /api/finance/outstanding
+      (createClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+        makeProfileFallbackClient("admin")
+      );
+      const rWorkerPatchAdmin = await workerPatch(
+        new Request("http://localhost/api/workers/w-1", {
+          method: "PATCH",
+          body: JSON.stringify({ active: false }),
+        }),
+        { params: { id: "w-1" } }
+      );
+      expect(rWorkerPatchAdmin.status).toBe(200);
+
+      const rFinanceAdmin = await financeOutstandingGet(
+        new Request("http://localhost/api/finance/outstanding")
+      );
+      expect(rFinanceAdmin.status).toBe(200);
+    });
+
+    it("rejects negative unit_price and unsafe photo_url in POST /api/orders/[id]/items", async () => {
+      (createClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "user-1", app_metadata: { role: "manager" } } },
+          }),
+        },
+      });
+
+      const badPrice = await orderItemsPost(
+        new Request("http://localhost/api/orders/ord-1/items", {
+          method: "POST",
+          body: JSON.stringify({
+            name: "Chair",
+            track: "A",
+            quantity: 1,
+            unit_price: -100,
+          }),
+        }),
+        { params: { id: "ord-1" } }
+      );
+      expect(badPrice.status).toBe(400);
+
+      const badPhoto = await orderItemsPost(
+        new Request("http://localhost/api/orders/ord-1/items", {
+          method: "POST",
+          body: JSON.stringify({
+            name: "Chair",
+            track: "A",
+            quantity: 1,
+            photo_url: "javascript:alert(1)",
+          }),
+        }),
+        { params: { id: "ord-1" } }
+      );
+      expect(badPhoto.status).toBe(400);
+    });
+
+    it("verifies Migration 037 indexes, private receipt bucket, archive view, and financial triggers", () => {
+      const sql = fs.readFileSync(
+        path.join(process.cwd(), "supabase/migrations/037_platform_hardening_and_receipts.sql"),
+        "utf8"
+      );
+
+      expect(sql).toContain("idx_orders_active_status_delivery");
+      expect(sql).toContain("treasury-receipts");
+      expect(sql).toContain("worker_attendance_all");
+      expect(sql).toContain("process_audit_log()");
+      expect(sql).toContain("fm_rpc_log_settlement_with_kasar");
+    });
+
+    it("enforces deleted_at IS NULL on hold/priority endpoints and sanitizes 500 error responses", async () => {
+      const deletedIsFilters: string[] = [];
+      (createServiceRoleClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        from: vi.fn(() => ({
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              is: vi.fn((col: string) => {
+                deletedIsFilters.push(col);
+                return { single: vi.fn().mockResolvedValue({ data: null, error: null }) };
+              }),
+            })),
+          })),
+          update: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              is: vi.fn((col: string) => {
+                deletedIsFilters.push(col);
+                return {
+                  select: vi.fn(() => ({
+                    single: vi.fn().mockResolvedValue({ data: null, error: null }),
+                  })),
+                };
+              }),
+            })),
+          })),
+        })),
+      });
+
+      (createClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "u-admin", app_metadata: { role: "admin" } } },
+          }),
+        },
+      });
+
+      const holdRes = await orderHoldPost(new Request("http://localhost", { method: "POST" }), {
+        params: { id: "ord-deleted" },
+      });
+      expect(holdRes.status).toBe(404);
+
+      const prioRes = await orderPriorityPatch(
+        new Request("http://localhost", {
+          method: "PATCH",
+          body: JSON.stringify({ priority: true }),
+        }),
+        { params: { id: "ord-deleted" } }
+      );
+      expect(prioRes.status).toBe(404);
+      expect(deletedIsFilters).toEqual(["deleted_at", "deleted_at"]);
+
+      const safeErr = internalErrorResponse("TestContext", new Error("secret postgres schema detail"));
+      expect(safeErr.status).toBe(500);
+      expect(await safeErr.json()).toEqual({ error: "Internal Server Error" });
     });
   });
 });

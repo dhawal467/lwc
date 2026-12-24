@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import LogsTable, { type AuditLogEntry } from "./LogsTable";
+import type { AuditLogEntry } from "./LogsTable";
+import { LogsConsoleTabs } from "./LogsConsoleTabs";
 import { Activity } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -128,8 +129,8 @@ export default async function AdminLogsPage() {
         </div>
       </div>
 
-      {/* Log table (client component) */}
-      <LogsTable logs={logs} />
+      {/* Audit & Notification Delivery Tabs */}
+      <LogsConsoleTabs logs={logs} />
     </div>
   );
 }

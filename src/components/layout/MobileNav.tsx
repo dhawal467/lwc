@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { LogOut, X, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/layout/Sidebar";
-import { useTreasuryOverview } from "@/hooks/useTreasury";
+import { useTreasuryAlertsCount } from "@/hooks/useTreasury";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import {
   ADMIN_NAV_ITEMS,
@@ -112,10 +112,10 @@ export function MobileDrawer() {
   const router = useRouter();
   const supabase = createClient();
   const { isAdmin, userName, userRole } = useCurrentUser();
-  const { data: treasuryOverview } = useTreasuryOverview();
+  const { data: treasuryAlerts } = useTreasuryAlertsCount();
   const treasuryAlertCount =
-    (treasuryOverview?.alerts?.pendingApprovalCount || 0) +
-    (treasuryOverview?.alerts?.shortfallCount || 0);
+    (treasuryAlerts?.pendingApprovalCount || 0) +
+    (treasuryAlerts?.shortfallCount || 0);
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -216,10 +216,10 @@ export function MobileDrawer() {
 export function MobileNav() {
   const pathname = usePathname();
   const { toggle } = useDrawer();
-  const { data: treasuryOverview } = useTreasuryOverview();
+  const { data: treasuryAlerts } = useTreasuryAlertsCount();
   const treasuryAlertCount =
-    (treasuryOverview?.alerts?.pendingApprovalCount || 0) +
-    (treasuryOverview?.alerts?.shortfallCount || 0);
+    (treasuryAlerts?.pendingApprovalCount || 0) +
+    (treasuryAlerts?.shortfallCount || 0);
 
   return (
     <nav

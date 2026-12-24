@@ -15,6 +15,7 @@ import { useAddPayment } from "@/hooks/usePayments";
 import { TreasuryAccountSelect } from "@/components/treasury/TreasuryAccountSelect";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getTodayIST } from "@/lib/date";
 
 interface AddPaymentModalProps {
   open: boolean;
@@ -33,7 +34,7 @@ export function AddPaymentModal({
   const [amount, setAmount] = useState("");
 
   const [type, setType] = useState<'advance' | 'partial' | 'final'>('advance');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(getTodayIST());
   const [notes, setNotes] = useState("");
   const [walletNodeId, setWalletNodeId] = useState("");
   const [medium, setMedium] = useState<'cash' | 'bank_upi'>('cash');
@@ -47,7 +48,7 @@ export function AddPaymentModal({
     if (open) {
       setAmount("");
       setType('advance');
-      setDate(new Date().toISOString().split('T')[0]);
+      setDate(getTodayIST());
       setNotes("");
       setWalletNodeId("");
       setMedium("cash");

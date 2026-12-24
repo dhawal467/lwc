@@ -9,8 +9,8 @@ export type Customer = {
 export type Order = {
   id: string;
   order_number: string;
-  customer_id: string;
-  customers: Customer | null;
+  customer_id: string | null;
+  customers?: Customer | { id?: string; name: string; phone?: string } | null;
   track: string | null;
   status: string;
   current_stage_key: string | null;
@@ -61,8 +61,8 @@ export function useOrders(filters: OrderFilters = {}) {
   });
 }
 
-export function useOrder(id: string, initialData?: Order) {
-  return useQuery({
+export function useOrder<T = Order>(id: string, initialData?: T) {
+  return useQuery<T>({
     queryKey: ["order", id],
     queryFn: async () => {
       const res = await fetch(`/api/orders/${id}`);

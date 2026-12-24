@@ -5,6 +5,7 @@ import type {
   TreasuryPaymentMedium,
   TreasuryUiAction,
 } from "./types";
+import { isSafeStorageOrHttpsUrl } from "@/lib/security/uploads";
 
 const WALLET_NODE_TYPES: TreasuryNodeType[] = [
   "person_wallet",
@@ -128,6 +129,14 @@ export function validateCreateEntryPayload(
     return { ok: false, error: "Invalid billing type" };
   }
 
+  let validatedReceiptUrl: string | null = null;
+  if (typeof raw.receipt_url === "string" && raw.receipt_url.trim() !== "") {
+    if (!isSafeStorageOrHttpsUrl(raw.receipt_url, true)) {
+      return { ok: false, error: "Invalid receipt attachment reference" };
+    }
+    validatedReceiptUrl = raw.receipt_url.trim();
+  }
+
   return {
     ok: true,
     value: {
@@ -139,7 +148,7 @@ export function validateCreateEntryPayload(
       company,
       bill_type,
       description: typeof raw.description === "string" ? raw.description.trim() || null : null,
-      receipt_url: typeof raw.receipt_url === "string" ? raw.receipt_url.trim() || null : null,
+      receipt_url: validatedReceiptUrl,
       on_behalf_of_node_id: isUuid(raw.on_behalf_of_node_id) ? raw.on_behalf_of_node_id : null,
       entry_date: typeof raw.entry_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.entry_date)
         ? raw.entry_date

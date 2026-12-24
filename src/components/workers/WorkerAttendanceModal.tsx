@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getCurrentMonthIST, getTodayIST } from "@/lib/date";
 import { Worker, useWorkerAttendanceSummary, useAddWorkerAdvance } from "@/hooks/useWorkers";
 import { TreasuryAccountSelect } from "@/components/treasury/TreasuryAccountSelect";
 import type { TreasuryCompanyTag } from "@/lib/treasury/types";
@@ -29,17 +30,25 @@ const STATUS_COLORS: Record<string, string> = {
   on_leave: "bg-blue-400",
 };
 
-function getMonthDays(monthStr: string) {
+interface CalendarDay {
+  day: number;
+  dateStr: string;
+}
+
+function getMonthDays(monthStr: string): (CalendarDay | null)[] {
   const [year, month] = monthStr.split("-").map(Number);
-  const firstDay = new Date(year, month - 1, 1);
-  const lastDay = new Date(year, month, 0);
+  const firstDay = new Date(Date.UTC(year, month - 1, 1));
+  const totalDays = new Date(Date.UTC(year, month, 0)).getUTCDate();
 
   // Start on Monday (0=Mon, 6=Sun)
-  const startOffset = (firstDay.getDay() + 6) % 7;
-  const days: (Date | null)[] = Array(startOffset).fill(null);
+  const startOffset = (firstDay.getUTCDay() + 6) % 7;
+  const days: (CalendarDay | null)[] = Array(startOffset).fill(null);
 
-  for (let d = 1; d <= lastDay.getDate(); d++) {
-    days.push(new Date(year, month - 1, d));
+  for (let d = 1; d <= totalDays; d++) {
+    days.push({
+      day: d,
+      dateStr: `${monthStr}-${String(d).padStart(2, "0")}`,
+    });
   }
 
   // Pad to full weeks
@@ -49,21 +58,24 @@ function getMonthDays(monthStr: string) {
 
 function shiftMonth(monthStr: string, delta: number): string {
   const [year, month] = monthStr.split("-").map(Number);
-  const d = new Date(year, month - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const d = new Date(Date.UTC(year, month - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
 function formatMonthLabel(monthStr: string): string {
   const [year, month] = monthStr.split("-").map(Number);
-  return new Date(year, month - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 export function WorkerAttendanceModal({ worker, onClose }: WorkerAttendanceModalProps) {
-  const now = new Date();
-  const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const [currentMonth, setCurrentMonth] = useState(defaultMonth);
+  const todayIST = getTodayIST();
+  const [currentMonth, setCurrentMonth] = useState(getCurrentMonthIST());
   const [showAddAdvance, setShowAddAdvance] = useState(false);
-  const [advDate, setAdvDate] = useState(now.toISOString().split("T")[0]);
+  const [advDate, setAdvDate] = useState(todayIST);
   const [advAmount, setAdvAmount] = useState("");
   const [advNotes, setAdvNotes] = useState("");
   const [advWalletId, setAdvWalletId] = useState("");
@@ -184,15 +196,15 @@ export function WorkerAttendanceModal({ worker, onClose }: WorkerAttendanceModal
 
             {/* Day cells */}
             <div className="grid grid-cols-7 gap-0.5">
-              {days.map((date, i) => {
-                if (!date) {
+              {days.map((entry, i) => {
+                if (!entry) {
                   return <div key={`empty-${i}`} className="aspect-square" />;
                 }
 
-                const dateStr = date.toISOString().split("T")[0];
+                const { day, dateStr } = entry;
                 const att = attByDate[dateStr];
                 const advTotal = advByDate[dateStr];
-                const isToday = dateStr === now.toISOString().split("T")[0];
+                const isToday = dateStr === todayIST;
 
                 return (
                   <div
@@ -204,7 +216,7 @@ export function WorkerAttendanceModal({ worker, onClose }: WorkerAttendanceModal
                     )}
                   >
                     <span className={cn("text-[10px] font-semibold", isToday ? "text-primary" : "text-text-secondary")}>
-                      {date.getDate()}
+                      {day}
                     </span>
 
                     {att && (

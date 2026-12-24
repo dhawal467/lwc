@@ -51,6 +51,15 @@ export const STAGE_LABELS: Record<string, string> = {
   dispatch: '🚚 Dispatch',
 };
 
+export const BLOCK_REASON_META: Record<string, { label: string; icon: string }> = {
+  material_pending: { label: 'Material Pending', icon: '📦' },
+  customer_approval: { label: 'Customer Approval', icon: '👤' },
+  worker_unavailable: { label: 'Worker Unavailable', icon: '👷' },
+  payment_pending: { label: 'Payment Pending', icon: '💰' },
+  machine_issue: { label: 'Machine Issue', icon: '🔧' },
+  other: { label: 'Other', icon: '⚠️' },
+};
+
 export const BLOCK_REASON_LABELS: Record<string, string> = {
   material_pending: '📦 Material Pending',
   customer_approval: '👤 Customer Approval Pending',

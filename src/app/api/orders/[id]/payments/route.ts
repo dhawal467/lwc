@@ -1,61 +1,52 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { logOrderEvent } from "@/lib/events";
 import { voidTreasuryTxGroup, bridgeOrderPaymentToTreasury } from "@/lib/treasury/bridge";
 import { isUuid } from "@/lib/treasury/validators";
+import { getTodayIST } from "@/lib/date";
+import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth";
 
 export const dynamic = "force-dynamic";
 
-async function getPaymentSummary(supabase: any, orderId: string) {
-  const { data: order } = await supabase
-    .from("orders")
-    .select("quoted_amount")
-    .eq("id", orderId)
-    .single();
-
-  const { data: payments } = await supabase
-    .from("payment_ledger")
-    .select("amount")
-    .eq("order_id", orderId);
+async function getPaymentSummary(
+  supabase: Extract<Awaited<ReturnType<typeof requireWorkshopAuth>>, { ok: true }>["supabase"],
+  orderId: string
+) {
+  const [{ data: order }, { data: payments }] = await Promise.all([
+    supabase.from("orders").select("quoted_amount").eq("id", orderId).single(),
+    supabase.from("payment_ledger").select("amount").eq("order_id", orderId),
+  ]);
 
   const quotedAmount = order?.quoted_amount || 0;
-  const totalPaid = payments?.reduce((sum: number, p: any) => sum + Number(p.amount), 0) || 0;
+  const totalPaid = payments?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
   const balanceDue = quotedAmount - totalPaid;
 
   return {
     quoted_amount: quotedAmount,
     total_paid: totalPaid,
-    balance_due: balanceDue
+    balance_due: balanceDue,
   };
 }
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { data: payments, error } = await supabase
+  const { data: payments, error } = await auth.supabase
     .from("payment_ledger")
     .select("*")
     .eq("order_id", params.id)
     .order("payment_date", { ascending: true });
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  if (error) return internalErrorResponse("Payments GET", error);
 
-  const summary = await getPaymentSummary(supabase, params.id);
+  const summary = await getPaymentSummary(auth.supabase, params.id);
 
   return NextResponse.json({
     payments,
-    summary
+    summary,
   });
 }
 
@@ -63,12 +54,9 @@ export async function POST(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireWorkshopAuth(false);
+  if (!auth.ok) return auth.response;
+  const { supabase, user } = auth;
 
   try {
     const body = await request.json();
@@ -109,7 +97,7 @@ export async function POST(
       );
     }
 
-    const effectiveDate = payment_date || new Date().toISOString().split('T')[0];
+    const effectiveDate = payment_date || getTodayIST();
     let treasuryTxGroupId: string | null = null;
 
     if (isUuid(wallet_node_id)) {
@@ -163,8 +151,8 @@ export async function POST(
       .single();
 
     if (insertError) {
-      await voidTreasuryTxGroup(supabase, treasuryTxGroupId).catch(() => {});
-      return NextResponse.json({ error: insertError.message }, { status: 500 });
+      await voidTreasuryTxGroup(supabase, treasuryTxGroupId, user.id).catch(() => {});
+      return internalErrorResponse("Payments POST", insertError);
     }
 
     const summary = await getPaymentSummary(supabase, params.id);
@@ -176,16 +164,17 @@ export async function POST(
       await logOrderEvent({
         orderId: params.id,
         actorId: user.id,
-        eventType: 'payment',
-        payload: { amount, payment_type, recorded_by_name: profile?.full_name || 'Unknown' },
+        eventType: "payment",
+        payload: { amount: numAmount, payment_type, recorded_by_name: profile?.full_name || "Unknown" },
       });
     } catch { /* ignore event logging errors */ }
 
     return NextResponse.json({
       payment: newPayment,
-      summary
+      summary,
     }, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to record payment";
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }
