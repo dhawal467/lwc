@@ -5,9 +5,9 @@ import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth"
 
 export async function POST(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  const orderId = params.id;
+  const { id: orderId } = await params;
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
   const { user } = auth;

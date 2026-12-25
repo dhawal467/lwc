@@ -4,10 +4,11 @@ import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth"
 
 export async function POST(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   const serviceSupabase = createServiceRoleClient(auth.user.id);
 
@@ -15,7 +16,7 @@ export async function POST(
     const { data: order, error: fetchError } = await serviceSupabase
       .from("orders")
       .select("id, status")
-      .eq("id", params.id)
+      .eq("id", id)
       .is("deleted_at", null)
       .single();
 
@@ -38,7 +39,7 @@ export async function POST(
     const { error: updateError } = await serviceSupabase
       .from("orders")
       .update({ status: newStatus })
-      .eq("id", params.id)
+      .eq("id", id)
       .is("deleted_at", null);
 
     if (updateError) return internalErrorResponse("Hold/Resume Order", updateError);

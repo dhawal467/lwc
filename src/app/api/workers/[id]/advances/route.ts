@@ -8,10 +8,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   const { searchParams } = new URL(request.url);
   const month = searchParams.get("month"); // YYYY-MM
@@ -19,7 +20,7 @@ export async function GET(
   let query = auth.supabase
     .from("worker_advances")
     .select("id, worker_id, date, amount, notes, recorded_by, treasury_tx_group_id, created_at")
-    .eq("worker_id", params.id);
+    .eq("worker_id", id);
 
   if (month) {
     const { startDate, endDate } = getMonthRangeIST(month);
@@ -34,11 +35,12 @@ export async function GET(
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
   const { supabase, user } = auth;
+  const { id } = await params;
 
   try {
     const { date, amount, notes, wallet_node_id, medium, company } = await request.json();
@@ -55,7 +57,7 @@ export async function POST(
       const { data: workerRow } = await supabase
         .from("workers")
         .select("name")
-        .eq("id", params.id)
+        .eq("id", id)
         .single();
 
       treasuryTxGroupId = await bridgeWorkerDisbursementToTreasury({
@@ -76,7 +78,7 @@ export async function POST(
       .from("worker_advances")
       .insert([
         {
-          worker_id: params.id,
+          worker_id: id,
           date: effectiveDate,
           amount: numAmount,
           notes,

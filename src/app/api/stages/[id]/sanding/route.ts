@@ -4,14 +4,14 @@ import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth"
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const auth = await requireWorkshopAuth(false);
     if (!auth.ok) return auth.response;
     const { user } = auth;
 
-    const { id } = params;
+    const { id } = await params;
     const { sanding_complete } = await request.json();
 
     if (typeof sanding_complete !== "boolean") {

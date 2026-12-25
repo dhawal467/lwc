@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,14 +21,10 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-export default function CustomerDetailPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default function CustomerDetailPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { id } = params;
+  const { id } = useParams<{ id: string }>();
   const [isEditing, setIsEditing] = useState(false);
 
   const [editForm, setEditForm] = useState({

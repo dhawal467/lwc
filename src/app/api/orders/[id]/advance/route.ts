@@ -4,13 +4,14 @@ import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
 
 export async function POST(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireTreasuryAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   try {
-    await advanceStage(params.id, auth.user.id);
+    await advanceStage(id, auth.user.id);
     return NextResponse.json({ message: "Stage advanced successfully" });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Failed to advance stage";

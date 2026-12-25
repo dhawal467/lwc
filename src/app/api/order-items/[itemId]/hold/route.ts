@@ -4,16 +4,17 @@ import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth"
 
 export async function POST(
   _request: Request,
-  { params }: { params: { itemId: string } }
+  { params }: { params: Promise<{ itemId: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
+  const { itemId } = await params;
 
   try {
     const { data: item, error: fetchError } = await auth.supabase
       .from("order_items")
       .select("id, order_id, status")
-      .eq("id", params.itemId)
+      .eq("id", itemId)
       .is("deleted_at", null)
       .single();
 
@@ -36,7 +37,7 @@ export async function POST(
     const { error: updateError } = await auth.supabase
       .from("order_items")
       .update({ status: newStatus })
-      .eq("id", params.itemId)
+      .eq("id", itemId)
       .is("deleted_at", null);
 
     if (updateError) return internalErrorResponse("Item Hold POST", updateError);

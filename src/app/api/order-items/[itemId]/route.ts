@@ -7,17 +7,18 @@ export const dynamic = "force-dynamic";
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { itemId: string } }
+  { params }: { params: Promise<{ itemId: string }> }
 ) {
   const auth = await requireTreasuryAuth(false);
   if (!auth.ok) return auth.response;
   const { supabase } = auth;
+  const { itemId } = await params;
 
   try {
     const { data: existingItem, error: fetchErr } = await supabase
       .from("order_items")
       .select("id, status, deleted_at")
-      .eq("id", params.itemId)
+      .eq("id", itemId)
       .single();
 
     if (fetchErr || !existingItem || existingItem.deleted_at) {
@@ -66,7 +67,7 @@ export async function PATCH(
     const { data: updatedItem, error } = await supabase
       .from("order_items")
       .update(updateData)
-      .eq("id", params.itemId)
+      .eq("id", itemId)
       .select()
       .single();
 
@@ -82,17 +83,18 @@ export async function PATCH(
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { itemId: string } }
+  { params }: { params: Promise<{ itemId: string }> }
 ) {
   const auth = await requireTreasuryAuth(false);
   if (!auth.ok) return auth.response;
   const { supabase, user } = auth;
+  const { itemId } = await params;
 
   // 1. Fetch the item to check status
   const { data: item, error: fetchError } = await supabase
     .from("order_items")
     .select("status, order_id")
-    .eq("id", params.itemId)
+    .eq("id", itemId)
     .single();
 
   if (fetchError || !item) {
@@ -107,7 +109,7 @@ export async function DELETE(
   const { error: deleteError } = await supabase
     .from("order_items")
     .update({ deleted_at: new Date().toISOString() })
-    .eq("id", params.itemId);
+    .eq("id", itemId);
 
   if (deleteError) {
     return NextResponse.json({ error: deleteError.message }, { status: 500 });

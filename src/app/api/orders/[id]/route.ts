@@ -6,10 +6,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   const { data: order, error } = await auth.supabase
     .from("orders")
@@ -25,7 +26,7 @@ export async function GET(
       ),
       payment_ledger ( * )
     `)
-    .eq("id", params.id)
+    .eq("id", id)
     .single();
 
   if (error || !order) {
@@ -37,34 +38,36 @@ export async function GET(
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   const { error } = await auth.supabase
     .from("orders")
     .update({ deleted_at: new Date().toISOString() })
-    .eq("id", params.id);
+    .eq("id", id);
 
   if (error) return internalErrorResponse("Order DELETE", error);
 
   await auth.supabase
     .from("order_items")
     .update({ deleted_at: new Date().toISOString() })
-    .eq("order_id", params.id);
+    .eq("order_id", id);
 
   return NextResponse.json({ success: true });
 }
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
   const { supabase, user, role } = auth;
   const profile = { role };
+  const { id } = await params;
 
   try {
     const body = await request.json();
@@ -88,7 +91,7 @@ export async function PATCH(
     const { data: order, error: fetchError } = await supabase
       .from("orders")
       .select("status, owner_id, delivery_date")
-      .eq("id", params.id)
+      .eq("id", id)
       .single();
 
     if (fetchError || !order) {
@@ -154,7 +157,7 @@ export async function PATCH(
     const { data: updatedOrder, error: updateError } = await supabase
       .from("orders")
       .update(updateData)
-      .eq("id", params.id)
+      .eq("id", id)
       .select()
       .single();
 
@@ -165,7 +168,7 @@ export async function PATCH(
     // 3. Event Logging
     if (owner_id && owner_id !== order.owner_id) {
       await logOrderEvent({
-        orderId: params.id,
+        orderId: id,
         actorId: user.id,
         eventType: 'ownership_change',
         payload: { from_id: order.owner_id, to_id: owner_id }
@@ -174,7 +177,7 @@ export async function PATCH(
 
     if (delivery_date && delivery_date !== order.delivery_date) {
       await logOrderEvent({
-        orderId: params.id,
+        orderId: id,
         actorId: user.id,
         eventType: "delivery_date_changed",
         payload: { from: order.delivery_date, to: delivery_date },

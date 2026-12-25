@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Label } from "@/components/ui/label";
 import { useTreasuryOverview } from "@/hooks/useTreasury";
 import type { TreasuryBillingType, TreasuryCompanyTag } from "@/lib/treasury/types";
@@ -18,6 +18,7 @@ interface TreasuryAccountSelectProps {
   billType?: TreasuryBillingType;
   onBillTypeChange?: (billType: TreasuryBillingType) => void;
   compact?: boolean;
+  defaultWalletCode?: string;
 }
 
 export function TreasuryAccountSelect({
@@ -33,11 +34,24 @@ export function TreasuryAccountSelect({
   billType,
   onBillTypeChange,
   compact = false,
+  defaultWalletCode,
 }: TreasuryAccountSelectProps) {
   const { data: treasuryOverview } = useTreasuryOverview();
   const accounts = (treasuryOverview?.wallets ?? []).filter(
     (w) => w.type === "person_wallet" || w.type === "office_safe" || w.type === "company_bank"
   );
+  const appliedDefaultRef = useRef(false);
+
+  useEffect(() => {
+    if (!defaultWalletCode || appliedDefaultRef.current || walletNodeId) return;
+    const match = accounts.find((w) => w.code === defaultWalletCode);
+    if (match) {
+      appliedDefaultRef.current = true;
+      onWalletChange(match.node_id, match.default_company);
+      if (match.type === "office_safe") onMediumChange("cash");
+      else if (match.type === "company_bank") onMediumChange("bank_upi");
+    }
+  }, [accounts, defaultWalletCode, walletNodeId, onWalletChange, onMediumChange]);
 
   const selectedWallet = accounts.find((w) => w.node_id === walletNodeId);
   const lockedMedium =

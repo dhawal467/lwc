@@ -7,15 +7,16 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   const { data: items, error } = await auth.supabase
     .from("order_items")
     .select("*")
-    .eq("order_id", params.id)
+    .eq("order_id", id)
     .is("deleted_at", null)
     .order("created_at", { ascending: true });
 
@@ -25,11 +26,12 @@ export async function GET(
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
   const { supabase, user } = auth;
+  const { id } = await params;
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
@@ -73,7 +75,7 @@ export async function POST(
     const { data: order, error: orderError } = await supabase
       .from("orders")
       .select("id")
-      .eq("id", params.id)
+      .eq("id", id)
       .is("deleted_at", null)
       .single();
 
@@ -85,7 +87,7 @@ export async function POST(
       .from("order_items")
       .insert([
         {
-          order_id: params.id,
+          order_id: id,
           name: name.trim(),
           track,
           description: typeof description === "string" ? description.trim() || null : null,
@@ -102,7 +104,7 @@ export async function POST(
 
     try {
       await logOrderEvent({
-        orderId: params.id,
+        orderId: id,
         orderItemId: newItem.id,
         actorId: user.id,
         eventType: "item_added",

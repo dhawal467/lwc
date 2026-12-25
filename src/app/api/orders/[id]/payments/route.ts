@@ -29,20 +29,21 @@ async function getPaymentSummary(
 
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   const { data: payments, error } = await auth.supabase
     .from("payment_ledger")
     .select("*")
-    .eq("order_id", params.id)
+    .eq("order_id", id)
     .order("payment_date", { ascending: true });
 
   if (error) return internalErrorResponse("Payments GET", error);
 
-  const summary = await getPaymentSummary(auth.supabase, params.id);
+  const summary = await getPaymentSummary(auth.supabase, id);
 
   return NextResponse.json({
     payments,
@@ -52,11 +53,12 @@ export async function GET(
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
   const { supabase, user } = auth;
+  const { id } = await params;
 
   try {
     const body = await request.json();
@@ -83,7 +85,7 @@ export async function POST(
     const { data: orderMeta, error: orderErr } = await supabase
       .from("orders")
       .select("order_number, customer_id, status, deleted_at")
-      .eq("id", params.id)
+      .eq("id", id)
       .single();
 
     if (orderErr || !orderMeta || orderMeta.deleted_at) {
@@ -122,7 +124,7 @@ export async function POST(
         treasuryTxGroupId = await bridgeOrderPaymentToTreasury({
           supabase,
           userId: user.id,
-          orderNumber: orderMeta.order_number || params.id.slice(0, 8),
+          orderNumber: orderMeta.order_number || id.slice(0, 8),
           customerId: orderMeta.customer_id,
           amount: numAmount,
           paymentType: payment_type,
@@ -139,7 +141,7 @@ export async function POST(
     const { data: newPayment, error: insertError } = await supabase
       .from("payment_ledger")
       .insert([{
-        order_id: params.id,
+        order_id: id,
         amount: numAmount,
         payment_type,
         payment_date: effectiveDate,
@@ -155,14 +157,14 @@ export async function POST(
       return internalErrorResponse("Payments POST", insertError);
     }
 
-    const summary = await getPaymentSummary(supabase, params.id);
+    const summary = await getPaymentSummary(supabase, id);
 
     // Fire event — non-blocking
     try {
       const { data: profile } = await supabase
         .from("users").select("full_name").eq("id", user.id).single();
       await logOrderEvent({
-        orderId: params.id,
+        orderId: id,
         actorId: user.id,
         eventType: "payment",
         payload: { amount: numAmount, payment_type, recorded_by_name: profile?.full_name || "Unknown" },

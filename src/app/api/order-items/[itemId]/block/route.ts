@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { logOrderEvent } from "@/lib/events";
 import { requireTreasuryAuth } from "@/lib/treasury/api-auth";
 
-export async function PATCH(request: Request, { params }: { params: { itemId: string } }) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ itemId: string }> }) {
   const auth = await requireTreasuryAuth(false);
   if (!auth.ok) return auth.response;
   const { supabase, user } = auth;
+  const { itemId } = await params;
 
   const body = await request.json();
   const { reason, note } = body;
@@ -18,7 +19,7 @@ export async function PATCH(request: Request, { params }: { params: { itemId: st
   const { data: item, error: itemErr } = await supabase
     .from("order_items")
     .select("order_id, name, blocked, status, deleted_at")
-    .eq("id", params.itemId)
+    .eq("id", itemId)
     .single();
   if (itemErr || !item || item.deleted_at) return NextResponse.json({ error: "Item not found" }, { status: 404 });
   if (["completed", "cancelled", "dispatched"].includes(item.status)) {
@@ -35,7 +36,7 @@ export async function PATCH(request: Request, { params }: { params: { itemId: st
       blocked_by: user.id,
       blocked_note: note || null,
     })
-    .eq("id", params.itemId)
+    .eq("id", itemId)
     .eq("blocked", false)
     .select("id")
     .maybeSingle();
@@ -43,7 +44,7 @@ export async function PATCH(request: Request, { params }: { params: { itemId: st
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!updated) return NextResponse.json({ error: "Item was already blocked" }, { status: 409 });
 
-  await logOrderEvent({ orderId: item.order_id, orderItemId: params.itemId, actorId: user.id,
+  await logOrderEvent({ orderId: item.order_id, orderItemId: itemId, actorId: user.id,
     eventType: 'blocked', payload: { item_name: item.name, reason, note } });
 
   return NextResponse.json({ success: true });

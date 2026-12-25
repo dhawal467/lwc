@@ -5,10 +5,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   const { data, error } = await auth.supabase
     .from("order_events")
@@ -18,7 +19,7 @@ export async function GET(
       actor:users!actor_id ( id, full_name )
     `
     )
-    .eq("order_id", params.id)
+    .eq("order_id", id)
     .order("created_at", { ascending: false });
 
   if (error) return internalErrorResponse("Order Events GET", error);
@@ -27,10 +28,11 @@ export async function GET(
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   try {
     const { content, order_item_id } = await request.json();
@@ -42,7 +44,7 @@ export async function POST(
     const { data, error } = await auth.supabase
       .from("order_events")
       .insert({
-        order_id: params.id,
+        order_id: id,
         order_item_id: order_item_id || null,
         actor_id: auth.user.id,
         event_type: "note",

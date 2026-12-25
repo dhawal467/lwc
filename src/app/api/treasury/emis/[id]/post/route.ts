@@ -6,17 +6,18 @@ export const dynamic = "force-dynamic";
 
 export async function POST(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireTreasuryAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
-  if (!isUuid(params.id)) {
+  if (!isUuid(id)) {
     return NextResponse.json({ error: "Invalid EMI ID" }, { status: 400 });
   }
 
   const { data: entryId, error } = await auth.supabase.rpc("fm_rpc_post_emi_debit", {
-    p_emi_id: params.id,
+    p_emi_id: id,
     p_logged_by: auth.user.id,
   });
 

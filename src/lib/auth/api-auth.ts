@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 export type WorkshopAuthResult =
   | {
       ok: true;
-      supabase: ReturnType<typeof createClient>;
+      supabase: Awaited<ReturnType<typeof createClient>>;
       user: User;
       role: "admin" | "manager";
     }
@@ -21,7 +21,7 @@ export type WorkshopAuthResult =
 export async function requireWorkshopAuth(
   requireAdmin = false
 ): Promise<WorkshopAuthResult> {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

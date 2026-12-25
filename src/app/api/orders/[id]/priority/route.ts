@@ -4,10 +4,11 @@ import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth"
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(true);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   try {
     const { priority } = await request.json();
@@ -23,7 +24,7 @@ export async function PATCH(
     const { data, error } = await serviceSupabase
       .from("orders")
       .update({ priority })
-      .eq("id", params.id)
+      .eq("id", id)
       .is("deleted_at", null)
       .select()
       .single();

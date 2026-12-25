@@ -10,9 +10,9 @@
 LWC is a specialized production management and workshop execution system tailored for bespoke custom furniture manufacturing. The platform orchestrates dual-track production lifecycles (Solid Wood vs. Upholstered Furniture), workshop floor worker attendance, stage-gated quality control, customer payment ledgers, and real-time Telegram notifications.
 
 ### Core Technology Stack
-- **Web Framework**: Next.js 14.2.35 (App Router, Server Components, Route Handlers)
+- **Web Framework**: Next.js 15.5.31 (App Router, Server Components, Route Handlers)
 - **Runtime**: Node.js 20+ / Vercel Serverless Platform
-- **Database & Auth**: Supabase PostgreSQL 15+ (Row Level Security, Auth Cookies, Audit Triggers, Migrations `001`–`037`)
+- **Database & Auth**: Supabase PostgreSQL 15+ (Row Level Security, Auth Cookies, Audit Triggers, Migrations `001`–`038`)
 - **Object Storage**: Supabase Storage (`qc-photos`, `design-files`, private `treasury-receipts` signed via `/api/treasury/receipt-url`)
 - **State Management & Data Fetching**: TanStack Query v5 (React Query with optimistic mutations and background invalidation)
 - **UI & Design System**: Tailwind CSS v3.4, Radix UI primitives (`@radix-ui/react-label`, `react-slot`, `react-switch`), Lucide Icons, Sonner Toasts

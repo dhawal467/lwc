@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Plus, Percent } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,12 +23,9 @@ import {
 import { formatINR } from "@/lib/treasury/calculations";
 import type { TreasuryBillingType } from "@/lib/treasury/types";
 
-export default function PartyKhataDetailPage({
-  params,
-}: {
-  params: { nodeId: string };
-}) {
-  const { data, isLoading, isError, refetch } = useTreasuryPartyDetail(params.nodeId);
+export default function PartyKhataDetailPage() {
+  const { nodeId } = useParams<{ nodeId: string }>();
+  const { data, isLoading, isError, refetch } = useTreasuryPartyDetail(nodeId);
   const { data: overview } = useTreasuryOverview();
   const logEntry = useLogTreasuryEntry();
 

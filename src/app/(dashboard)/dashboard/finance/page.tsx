@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { FinanceDashboardClient } from "./FinanceDashboardClient";
 
 export default async function FinancePage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

@@ -80,7 +80,7 @@ async function fetchLogs(): Promise<AuditLogEntry[]> {
 
 
 export default async function AdminLogsPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   // ── Admin guard ──────────────────────────────────────────────
   const {

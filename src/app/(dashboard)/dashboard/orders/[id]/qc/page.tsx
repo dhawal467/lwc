@@ -17,11 +17,12 @@ export default async function QcPage({
   params,
   searchParams,
 }: {
-  params: { id: string };
-  searchParams?: { stageId?: string; itemId?: string };
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ stageId?: string; itemId?: string }>;
 }) {
-  const { id } = params;
-  const supabase = createClient();
+  const { id } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const supabase = await createClient();
 
   const { data: order, error } = await supabase
     .from("orders")
@@ -44,8 +45,8 @@ export default async function QcPage({
     (s) => s.stage_key === "qc_check" && s.status === "in_progress"
   );
 
-  const requestedStageId = searchParams?.stageId;
-  const requestedItemId = searchParams?.itemId;
+  const requestedStageId = resolvedSearchParams?.stageId;
+  const requestedItemId = resolvedSearchParams?.itemId;
 
   const currentStage =
     (requestedStageId

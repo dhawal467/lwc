@@ -3,19 +3,20 @@ import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth"
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: { id: string; fileId: string } }
+  { params }: { params: Promise<{ id: string; fileId: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
   const { supabase } = auth;
+  const { id, fileId } = await params;
 
   try {
     // 2. Fetch the design file record to verify it belongs to the order and get the storage path
     const { data: file, error: fetchError } = await supabase
       .from("design_files")
       .select("*")
-      .eq("id", params.fileId)
-      .eq("order_id", params.id)
+      .eq("id", fileId)
+      .eq("order_id", id)
       .single();
 
     if (fetchError || !file) {
@@ -59,7 +60,7 @@ export async function DELETE(
     const { error: dbError } = await supabase
       .from("design_files")
       .delete()
-      .eq("id", params.fileId);
+      .eq("id", fileId);
 
     if (dbError) {
       return internalErrorResponse("Design File DELETE", dbError);

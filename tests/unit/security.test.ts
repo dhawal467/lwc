@@ -239,7 +239,7 @@ describe("Security Hardening Regression Suite", () => {
 
       (createClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue(makeMockUserClient("viewer"));
 
-      const r1 = await orderAdvancePost(new Request("http://localhost"), { params: { id: "ord-1" } });
+      const r1 = await orderAdvancePost(new Request("http://localhost"), { params: Promise.resolve({ id: "ord-1" }) });
       expect(r1.status).toBe(403);
 
       const r2 = await orderSendbackPost(
@@ -247,12 +247,12 @@ describe("Security Hardening Regression Suite", () => {
           method: "POST",
           body: JSON.stringify({ targetStageKey: "carpentry" }),
         }),
-        { params: { id: "ord-1" } }
+        { params: Promise.resolve({ id: "ord-1" }) }
       );
       expect(r2.status).toBe(403);
 
       const r3 = await itemAdvancePost(new Request("http://localhost"), {
-        params: { itemId: "item-1" },
+        params: Promise.resolve({ itemId: "item-1" }),
       });
       expect(r3.status).toBe(403);
 
@@ -262,7 +262,7 @@ describe("Security Hardening Regression Suite", () => {
           method: "PATCH",
           body: JSON.stringify({ priority: true }),
         }),
-        { params: { id: "ord-1" } }
+        { params: Promise.resolve({ id: "ord-1" }) }
       );
       expect(r4.status).toBe(403);
     });
@@ -369,7 +369,7 @@ describe("Security Hardening Regression Suite", () => {
           method: "PATCH",
           body: JSON.stringify({ active: false }),
         }),
-        { params: { id: "w-1" } }
+        { params: Promise.resolve({ id: "w-1" }) }
       );
       expect(rWorkerPatchAdmin.status).toBe(200);
 
@@ -398,7 +398,7 @@ describe("Security Hardening Regression Suite", () => {
             unit_price: -100,
           }),
         }),
-        { params: { id: "ord-1" } }
+        { params: Promise.resolve({ id: "ord-1" }) }
       );
       expect(badPrice.status).toBe(400);
 
@@ -412,7 +412,7 @@ describe("Security Hardening Regression Suite", () => {
             photo_url: "javascript:alert(1)",
           }),
         }),
-        { params: { id: "ord-1" } }
+        { params: Promise.resolve({ id: "ord-1" }) }
       );
       expect(badPhoto.status).toBe(400);
     });
@@ -428,6 +428,14 @@ describe("Security Hardening Regression Suite", () => {
       expect(sql).toContain("worker_attendance_all");
       expect(sql).toContain("process_audit_log()");
       expect(sql).toContain("fm_rpc_log_settlement_with_kasar");
+
+      const sql038 = fs.readFileSync(
+        path.join(process.cwd(), "supabase/migrations/038_khata_order_accrual_sync.sql"),
+        "utf8"
+      );
+      expect(sql038).toContain("uq_fm_order_accrual_bill");
+      expect(sql038).toContain("sync_order_accrual_to_fm_ledger");
+      expect(sql038).toContain("SYS_SALES_REVENUE");
     });
 
     it("enforces deleted_at IS NULL on hold/priority endpoints and sanitizes 500 error responses", async () => {
@@ -466,7 +474,7 @@ describe("Security Hardening Regression Suite", () => {
       });
 
       const holdRes = await orderHoldPost(new Request("http://localhost", { method: "POST" }), {
-        params: { id: "ord-deleted" },
+        params: Promise.resolve({ id: "ord-deleted" }),
       });
       expect(holdRes.status).toBe(404);
 
@@ -475,7 +483,7 @@ describe("Security Hardening Regression Suite", () => {
           method: "PATCH",
           body: JSON.stringify({ priority: true }),
         }),
-        { params: { id: "ord-deleted" } }
+        { params: Promise.resolve({ id: "ord-deleted" }) }
       );
       expect(prioRes.status).toBe(404);
       expect(deletedIsFilters).toEqual(["deleted_at", "deleted_at"]);

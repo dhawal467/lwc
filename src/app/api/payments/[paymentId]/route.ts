@@ -4,15 +4,16 @@ import { voidTreasuryTxGroup } from "@/lib/treasury/bridge";
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: { paymentId: string } }
+  { params }: { params: Promise<{ paymentId: string }> }
 ) {
   const auth = await requireTreasuryAuth(true);
   if (!auth.ok) return auth.response;
+  const { paymentId } = await params;
 
   const { data: deletedPayment, error } = await auth.supabase
     .from("payment_ledger")
     .delete()
-    .eq("id", params.paymentId)
+    .eq("id", paymentId)
     .select("id, treasury_tx_group_id")
     .maybeSingle();
 

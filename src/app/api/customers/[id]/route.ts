@@ -5,12 +5,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
 
-  const { id } = params;
+  const { id } = await params;
 
   const [{ data: customer, error: customerError }, { data: orders, error: ordersError }] =
     await Promise.all([
@@ -37,8 +37,9 @@ export async function GET(
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
 
@@ -79,7 +80,7 @@ export async function PATCH(
   const { data, error } = await auth.supabase
     .from("customers")
     .update(updates)
-    .eq("id", params.id)
+    .eq("id", id)
     .select("id, name, phone, address, notes, created_at")
     .single();
 
@@ -89,15 +90,16 @@ export async function PATCH(
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   const auth = await requireWorkshopAuth(false);
   if (!auth.ok) return auth.response;
 
   const { error } = await auth.supabase
     .from("customers")
     .delete()
-    .eq("id", params.id);
+    .eq("id", id);
 
   if (error) return internalErrorResponse("Customer DELETE", error);
   return NextResponse.json({ success: true });

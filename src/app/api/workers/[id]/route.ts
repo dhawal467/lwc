@@ -3,10 +3,11 @@ import { requireWorkshopAuth, internalErrorResponse } from "@/lib/auth/api-auth"
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(true);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   try {
     const body = (await request.json()) as Record<string, unknown>;
@@ -35,7 +36,7 @@ export async function PATCH(
     const { data, error } = await auth.supabase
       .from("workers")
       .update(updateData)
-      .eq("id", params.id)
+      .eq("id", id)
       .select("id, name, department, phone, active, created_at")
       .single();
 
@@ -48,15 +49,16 @@ export async function PATCH(
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireWorkshopAuth(true);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
   const { error } = await auth.supabase
     .from("workers")
     .delete()
-    .eq("id", params.id);
+    .eq("id", id);
 
   if (error) return internalErrorResponse("Worker DELETE", error);
   return NextResponse.json({ success: true });

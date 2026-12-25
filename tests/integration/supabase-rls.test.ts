@@ -27,6 +27,12 @@ describe.runIf(runDbIntegration)("Supabase Migration & RLS Integration Suite (03
     const receiptBucket = buckets?.find((b) => b.id === "treasury-receipts");
     expect(receiptBucket).toBeDefined();
     expect(receiptBucket?.public).toBe(false);
+
+    const { error: orderColErr } = await supabase
+      .from("fm_ledger_entries")
+      .select("id, order_id")
+      .limit(1);
+    expect(orderColErr).toBeNull();
   });
 
   it("rejects anon read on order_financials and worker_attendance_all", async () => {

@@ -7,12 +7,13 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   _request: Request,
-  { params }: { params: { nodeId: string } }
+  { params }: { params: Promise<{ nodeId: string }> }
 ) {
   const auth = await requireTreasuryAuth(false);
   if (!auth.ok) return auth.response;
+  const { nodeId } = await params;
 
-  if (!isUuid(params.nodeId)) {
+  if (!isUuid(nodeId)) {
     return NextResponse.json({ error: "Invalid party node ID" }, { status: 400 });
   }
 
@@ -20,14 +21,14 @@ export async function GET(
     auth.supabase
       .from("fm_view_party_balances")
       .select("*")
-      .eq("node_id", params.nodeId)
+      .eq("node_id", nodeId)
       .single(),
     auth.supabase
       .from("fm_ledger_entries")
       .select(
         "id, entry_date, created_at, ui_action, from_node_id, to_node_id, amount, medium, company, bill_type, description, status, is_voided"
       )
-      .or(`from_node_id.eq.${params.nodeId},to_node_id.eq.${params.nodeId}`)
+      .or(`from_node_id.eq.${nodeId},to_node_id.eq.${nodeId}`)
       .eq("is_voided", false)
       .neq("status", "rejected")
       .order("entry_date", { ascending: true })
@@ -35,7 +36,7 @@ export async function GET(
     auth.supabase
       .from("fm_cheques")
       .select("*")
-      .eq("party_node_id", params.nodeId)
+      .eq("party_node_id", nodeId)
       .order("cheque_date", { ascending: true }),
   ]);
 
@@ -62,7 +63,7 @@ export async function GET(
       ...e,
       amount: Number(e.amount),
     })),
-    params.nodeId
+    nodeId
   );
 
   return NextResponse.json({

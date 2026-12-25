@@ -148,8 +148,9 @@ export function AddPaymentModal({
 
           <TreasuryAccountSelect
             id="receiving-wallet"
-            label="Receiving Treasury Account (Optional)"
+            label="Receiving Treasury Account (Default: Office Tijori)"
             emptyOptionLabel="Workshop Order Ledger Only (Unlinked)"
+            defaultWalletCode="SAFE_TIJORI"
             walletNodeId={walletNodeId}
             onWalletChange={(id, inferredCompany) => {
               setWalletNodeId(id);

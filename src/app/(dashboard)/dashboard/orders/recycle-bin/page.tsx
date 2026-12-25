@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { RecycleBinClient } from "./RecycleBinClient";
 
 export default async function RecycleBinPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) {

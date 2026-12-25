@@ -50,7 +50,7 @@ describe("Wave 4 — Finance & Treasury API Integration Suite (TEST-02)", () => 
 
   it("blocks viewers/unauthenticated users on payments and deletes payment + voids treasury link for admin", async () => {
     mockAuthUser(null);
-    expect((await paymentsGet(new Request("http://localhost"), { params: { id: UUID_A } })).status).toBe(401);
+    expect((await paymentsGet(new Request("http://localhost"), { params: Promise.resolve({ id: UUID_A }) })).status).toBe(401);
 
     const mgrClient = {
       ...mockAuthUser("manager")!,
@@ -58,7 +58,7 @@ describe("Wave 4 — Finance & Treasury API Integration Suite (TEST-02)", () => 
     };
     (createClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue(mgrClient);
     expect(
-      (await paymentDelete(new Request("http://localhost"), { params: { paymentId: UUID_A } })).status
+      (await paymentDelete(new Request("http://localhost"), { params: Promise.resolve({ paymentId: UUID_A }) })).status
     ).toBe(403);
 
     const adminClient = {
@@ -77,7 +77,7 @@ describe("Wave 4 — Finance & Treasury API Integration Suite (TEST-02)", () => 
       })),
     };
     (createClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue(adminClient);
-    const delRes = await paymentDelete(new Request("http://localhost"), { params: { paymentId: UUID_A } });
+    const delRes = await paymentDelete(new Request("http://localhost"), { params: Promise.resolve({ paymentId: UUID_A }) });
     expect(delRes.status).toBe(200);
   });
 
@@ -107,7 +107,7 @@ describe("Wave 4 — Finance & Treasury API Integration Suite (TEST-02)", () => 
         method: "POST",
         body: JSON.stringify({ amount: 1000, payment_type: "advance" }),
       }),
-      { params: { id: UUID_A } }
+      { params: Promise.resolve({ id: UUID_A }) }
     );
     expect(cancelledRes.status).toBe(400);
 
@@ -116,7 +116,7 @@ describe("Wave 4 — Finance & Treasury API Integration Suite (TEST-02)", () => 
         method: "POST",
         body: JSON.stringify({ amount: -250 }),
       }),
-      { params: { id: UUID_B } }
+      { params: Promise.resolve({ id: UUID_B }) }
     );
     expect(negAdvance.status).toBe(400);
   });

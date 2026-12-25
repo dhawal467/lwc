@@ -23,13 +23,14 @@ function stageStatus(stage: { status: string }) {
 export async function generateMetadata({
   params,
 }: {
-  params: { itemId: string };
+  params: Promise<{ itemId: string }>;
 }): Promise<Metadata> {
-  const supabase = createClient();
+  const { itemId } = await params;
+  const supabase = await createClient();
   const { data } = await supabase
     .from("order_items")
     .select("name, orders!inner(order_number)")
-    .eq("id", params.itemId)
+    .eq("id", itemId)
     .single();
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -40,9 +41,10 @@ export async function generateMetadata({
 export default async function PrintItemPage({
   params,
 }: {
-  params: { itemId: string };
+  params: Promise<{ itemId: string }>;
 }) {
-  const supabase = createClient();
+  const { itemId } = await params;
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -62,7 +64,7 @@ export default async function PrintItemPage({
       )
     `
     )
-    .eq("id", params.itemId)
+    .eq("id", itemId)
     .is("deleted_at", null)
     .single();
 

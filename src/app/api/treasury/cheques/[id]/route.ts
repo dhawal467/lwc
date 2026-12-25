@@ -8,12 +8,13 @@ const ALLOWED_STATUSES = ["deposited", "cleared", "bounced", "extended", "cancel
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireTreasuryAuth(false);
   if (!auth.ok) return auth.response;
+  const { id } = await params;
 
-  if (!isUuid(params.id)) {
+  if (!isUuid(id)) {
     return NextResponse.json({ error: "Invalid cheque ID" }, { status: 400 });
   }
 
@@ -25,7 +26,7 @@ export async function PATCH(
     }
 
     const { error } = await auth.supabase.rpc("fm_rpc_update_cheque_status", {
-      p_cheque_id: params.id,
+      p_cheque_id: id,
       p_new_status: status,
       p_user_id: auth.user.id,
       p_new_date:

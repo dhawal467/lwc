@@ -8,7 +8,7 @@ import { ProfileNameForm } from "@/components/settings/ProfileNameForm";
 import { ProductionTimingSettings } from "@/components/settings/ProductionTimingSettings";
 
 export default async function SettingsPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

@@ -28,9 +28,9 @@ LWC orchestrates bespoke furniture manufacturing from customer design handoff to
 
 ## 🛠️ Tech Stack
 
-- **Framework**: [Next.js 14.2](https://nextjs.org/) (App Router, Server Components, Route Handlers)
+- **Framework**: [Next.js 15.5](https://nextjs.org/) (App Router, Server Components, Route Handlers)
 - **Language**: TypeScript 5 (Strict Mode)
-- **Database & Auth**: [Supabase](https://supabase.com/) PostgreSQL 15+ (Migrations `001`–`037`, RLS, `public.get_role()`, Audit Triggers)
+- **Database & Auth**: [Supabase](https://supabase.com/) PostgreSQL 15+ (Migrations `001`–`038`, RLS, `public.get_role()`, Audit Triggers)
 - **Object Storage**: Supabase Storage (`qc-photos`, `design-files`, private `treasury-receipts`)
 - **State & Data Fetching**: TanStack Query v5
 - **Styling**: Tailwind CSS v3.4, Radix UI Primitives, Lucide Icons, Sonner Toasts
@@ -44,7 +44,7 @@ LWC orchestrates bespoke furniture manufacturing from customer design handoff to
 ### 1. Prerequisites
 - **Node.js**: v20.x or higher
 - **npm**: v10.x or higher
-- A Supabase project with migrations `001`–`037` applied
+- A Supabase project with migrations `001`–`038` applied
 
 ### 2. Installation
 ```bash
