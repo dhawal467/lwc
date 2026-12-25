@@ -20,7 +20,9 @@
 | **009** | [DIR-03] Customer Dispatch WhatsApp Milestone Updates | P3 | S | LOW | 007 | **DONE** |
 | **010** | [DIR-04] Structured Material & Hardware Check Gate | P3 | S | LOW | 008, 009 | **DONE** |
 | **TR-01** | [Treasury Rollout](./treasury-MASTER_PLAN.md) — Dual-Entity Double-Entry Treasury, Khata, PDC/EMIs & Live LWC Bridges | P1 | XL | MED | 010 | **DONE** |
-| **PH-01** | [Platform Hardening & Upgrade Master Plan](./platform-hardening-MASTER_PLAN.md) — All 17 `/improve` Findings + Direction Upgrades | P1 | XL | MED | TR-01 | **DONE** |
+| **PH-01** | [Platform Hardening & Upgrade Master Plan](./platform-hardening-MASTER_PLAN.md) — All 17 `/improve` Findings + Direction Upgrades (Waves 0–5) | P1 | XL | MED | TR-01 | **DONE** |
+| **W6-01** | [DIR-03 Spike](./finance-khata-unification.md) — Finance ↔ Treasury Khata Unification Design Specification | P2 | M | MED | PH-01 | **READY** |
+| **W6-02** | [DEPS-02 Spike](./next15-eslint9-upgrade-spike.md) — Next.js 15/16 + ESLint 9 Migration Readiness Blueprint | P3 | M | MED | PH-01 | **READY** |
 
 ---
 
